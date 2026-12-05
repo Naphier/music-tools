@@ -5,10 +5,10 @@
   directly to `main` or the designated production branch (PRD), especially
   an urgent security patch.
 - At the start of work and before handing it off, fetch `main` and `dev`.
-  Bring any changes from `main` into `dev`, then branch from the updated
-  `dev` or merge it into the existing feature branch. Preserve changes on
-  each branch. Once a direct production patch lands, carry it back through
-  `main` → `dev` → affected feature branches.
+  Bring any changes from `main` into `dev`. For a normal PR, branch from the
+  updated `dev` or merge it into the existing feature branch. Keep a direct
+  production patch branch based on its production target. Once the patch
+  lands, carry it back through `main` → `dev` → affected feature branches.
 
 # Post-commit CI/CD watch
 
