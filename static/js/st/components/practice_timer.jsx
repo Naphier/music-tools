@@ -355,11 +355,13 @@ export default class PracticeTimer extends React.Component {
     const running = startedAt !== null
     const countdown = position ? position.deadline - elapsed : 0
     const draft = plan ?? compileRoutine(timers)
-    const timerTitle = position ? `Practice timer · ${formatCountdown(countdown)}` : "Practice timer"
+    const remaining = formatCountdown(countdown)
+    const timerTitle = position ? `Practice timer · ${remaining}` : "Practice timer"
+    const launcherLabel = position ? `Practice timer, ${remaining} remaining` : "Practice timer"
 
     return <>
       <button type="button" className={styles.launcher} ref={this.toggleButton}
-        title={timerTitle} aria-label="Practice timer" aria-expanded={open} aria-controls="practice-timer-panel"
+        title={timerTitle} aria-label={launcherLabel} aria-expanded={open} aria-controls="practice-timer-panel"
         onClick={() => open ? this.closePanel() : this.setState({open: true}, () => this.panel.current.focus())}>
         <IconTimer width={22} />
       </button>
