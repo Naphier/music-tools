@@ -80,7 +80,7 @@ describe("Visual guitar input", () => {
 
 
 describe("Sidebar navigation", () => {
-  it("starts open, contains appearance and MIDI only in the sidebar, and toggles with the hamburger", () => {
+  it("starts open on desktop, keeps appearance in the sidebar, and keeps MIDI available when navigation closes", () => {
     const header = new Header({})
     header.setState = update => Object.assign(header.state, update)
     const nodes = () => elements(header.render())
@@ -92,12 +92,13 @@ describe("Sidebar navigation", () => {
     expect(elements(nav).some(node => node.type === ThemePicker || node.type === MidiButton)).toBeFalse()
     expect(elements(sidebar).some(node => node.props?.["aria-label"] === "Guide")).toBeTrue()
     expect(elements(sidebar).some(node => node.props?.to === "/feedback")).toBeTrue()
-    expect(elements(sidebar).filter(node => node.type === MidiButton).length).toBe(1)
+    expect(elements(sidebar).filter(node => node.type === MidiButton).length).toBe(0)
     expect(nodes().filter(node => node.type === MidiButton).length).toBe(1)
     expect(nodes().some(node => node.props?.children === "Your music workspace")).toBeFalse()
     nodes().find(node => node.props?.["aria-label"] === "Close navigation" && node.props["aria-controls"]).props.onClick()
     expect(header.state.menuOpen).toBeFalse()
     expect(nodes().some(node => node.type === "aside")).toBeFalse()
+    expect(nodes().filter(node => node.type === MidiButton).length).toBe(1)
     nodes().find(node => node.props?.["aria-label"] === "Open navigation").props.onClick()
     expect(header.state.menuOpen).toBeTrue()
   })

@@ -3,7 +3,7 @@
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--panel-gap);
 }
 
 .controls label {
@@ -18,3 +18,8 @@
 
 
 .hint { color: var(--text-muted); font-size: 13px; }
+
+.controls, .instrument_panel { composes: panel from "../ui.module.css"; }
+.instrument_panel { margin-top: var(--panel-gap); }
+.instrument_panel h2 { margin: 0 0 var(--control-gap); font-size: 1.25rem; }
+.instrument_panel p { margin: var(--control-gap) 0 0; color: var(--text-muted); }

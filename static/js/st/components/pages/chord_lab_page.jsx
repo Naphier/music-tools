@@ -1,6 +1,7 @@
 import * as React from "react"
 import ui from "../ui.module.css"
 import {tabNavigationIndex} from "st/tab_navigation"
+import {ActionIcon} from "st/components/control_icons"
 import IconReset from "st/components/reset_icon"
 import visualStyles from "../guitar_visuals.module.css"
 
@@ -110,7 +111,7 @@ export default class ChordLabPage extends React.Component {
     const chooseVoicing = frets => this.setState({frets: [...frets], instrument: "guitar"})
     return <main className={`${ui.tool_page} ${styles.page}`}>
       <div className={styles.page_heading}><h1>Chord Lab</h1>
-        <div className={styles.heading_actions}><Link to="/chord-reference">Search chords →</Link>
+        <div className={styles.heading_actions}><Link to="/chord-reference" className={styles.reset + " button"} aria-label="Find chords" title="Find chords"><ActionIcon name="search" /></Link>
         {instrument === "guitar" && <button type="button" className={styles.reset} aria-label="Reset fretboard" title="Reset fretboard"
           onClick={() => this.setState({frets: Array(6).fill(null), selectedMatch: ""})}>
           <IconReset width={20} />
@@ -128,26 +129,34 @@ export default class ChordLabPage extends React.Component {
           </select></label>}
         </ToolOptions></div>
       </div>
-      {instrument === "guitar" ? <GuitarFretboard frets={frets} tones={tones} labels={labels} showAllNotes={showAllNotes}
+      <section className={styles.instrument_panel} aria-labelledby="chord-input-heading">
+        <div className={styles.section_header}>
+          <h2 id="chord-input-heading">{instrument === "guitar" ? "Fretboard" : instrument === "piano" ? "Piano" : "MIDI keyboard"}</h2>
+          {instrument === "guitar" && <span>Standard tuning · E A D G B E</span>}
+        </div>
+      {instrument === "guitar" ? <GuitarFretboard quiet frets={frets} tones={tones} labels={labels} showAllNotes={showAllNotes}
         onChange={frets => this.setState({frets})} />
         : instrument === "midi" ? <>
-          <p>Play and hold a chord on your MIDI keyboard. Sustain pedal notes count until you release the pedal.</p>
+          <p>Play a chord. The sustain pedal holds notes until released.</p>
           <p role="status">{this.props.midiInput && this.props.midiInput.state !== "disconnected"
-            ? `Input: ${this.props.midiInput.name || "MIDI keyboard"}` : "No connected MIDI input selected. Connect a keyboard and choose it below."}</p>
+            ? `Input: ${this.props.midiInput.name || "MIDI keyboard"}` : "No MIDI input selected."}</p>
           <div className={styles.actions}><button type="button" onClick={() => trigger(this, "pickMidi")}>Choose MIDI device</button>
             <button type="button" onClick={this.resetMidi}>Reset MIDI notes</button></div>
         </> : <>
-          <p>Select piano keys to build a chord. The lowest note sets the bass.</p>
+          <p>Select keys to build a chord.</p>
           <PianoVisual selected={pianoNotes} labels={labels} noteLabels={tones} onToggle={pitch => this.setState(({pianoNotes}) => ({pianoNotes: pianoNotes.includes(pitch)
             ? pianoNotes.filter(note => note !== pitch) : [...pianoNotes, pitch]}))} />
           <button type="button" onClick={() => this.setState({pianoNotes: []})}>Clear piano notes</button>
         </>}
+      </section>
       {labels !== "notes" && <p className={styles.degree_context}>Degrees relative to {selected ? `${selected.split("/")[0]} root` : `the current bass (${notes[0] || "select a note"})`}.</p>}
-      {instrument === "guitar" && <DiagramSize />}
       <section className={styles.matches} aria-labelledby="chord-matches-heading">
-        <h2 id="chord-matches-heading">Chord Matches</h2>
+        <div className={styles.section_header}>
+          <h2 id="chord-matches-heading">Chord Matches</h2>
+          {instrument === "guitar" && <DiagramSize />}
+        </div>
         <div className={styles.analysis}>
-          {matches.length ? this.renderChordTabs(matchDetails, selected, "selectedMatch", pitches) : <p>{notes.length < 3 ? "Select at least three different notes to identify a chord." : "No direct match."}</p>}
+          {matches.length ? this.renderChordTabs(matchDetails, selected, "selectedMatch", pitches) : <p>{notes.length < 3 ? "Select at least three different notes." : "No direct match."}</p>}
           <div className={styles.match_content} aria-live="polite">
             {instrument === "guitar" && <ChordDiagram frets={frets} fingers={assignFingers(frets)} name={selected || "Your voicing"} labels={this.state.diagramLabels}
               actions={selected && validFrets(frets) && <>
@@ -157,6 +166,10 @@ export default class ChordLabPage extends React.Component {
                   {this.state.sheetContext.alias && <Link className={visualStyles.diagram_link} aria-label="Replace this voicing and return" title="Replace this voicing and return" reloadDocument to={`/chord-sheet?sheetReturn=${this.state.sheetReturn}&action=replace&voicing=${encodeURIComponent(voicingToken(selected, frets))}`}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m8 3-5 5 5 5M3 8h11a6 6 0 0 1 0 12H9M14 5l3-3 3 3" /></svg></Link>}
                 </>}
               </>} />}
+            {selected && <dl className={styles.chord_details}>
+              <div><dt>Notes</dt><dd>{tones.map(tone => tone.name).join(" · ")}</dd></div>
+              <div><dt>Formula</dt><dd>{tones.map(tone => tone.interval).join(" · ")}</dd></div>
+            </dl>}
             {instrument === "guitar" && selected && <div id="match-voicings" role="tabpanel" aria-label={`${selected} voicings`}>
               <ChordVoicings notes={tones.map(tone => tone.name)} bassNote={selected.split("/")[1]} name={selected} labels={this.state.diagramLabels} onChoose={chooseVoicing} />
             </div>}

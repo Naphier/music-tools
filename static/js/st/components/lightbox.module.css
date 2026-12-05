@@ -18,11 +18,11 @@
     .lightbox_content {
         background: var(--surface);
         border: 1px solid color-mix(in oklab, var(--border-color), white 10%);
-        border-radius: 6px;
+        border-radius: var(--radius-panel);
         box-shadow: 0 0 20px rgba(0, 0, 0, 0.2);
         width: 600px;
         max-width: 100%;
-        padding: 20px;
+        padding: var(--panel-padding);
 
         h2 {
             margin-top: 0;

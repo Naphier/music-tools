@@ -36,3 +36,8 @@
     }
 }
 
+
+.compact {
+    composes: icon_button from "./ui.module.css";
+    --icon-button-size: 44px;
+}

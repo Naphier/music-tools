@@ -490,8 +490,8 @@ export default class ChordSheetPage extends React.Component {
               <option value="saved">Date</option><option value="title">A–Z</option>
             </select></label>
             <div className={styles.fileActions}>
-              <button ref={this.importButton} type="button" onClick={this.openImport}>Import</button>
-              <details data-sheet-popover className={styles.exportMenu}><summary>Export <span aria-hidden="true">⌄</span></summary>
+              <button ref={this.importButton} className={styles.iconButton} type="button" title="Import" aria-label="Import" onClick={this.openImport}><ActionIcon name="upload" /></button>
+              <details data-sheet-popover className={styles.exportMenu}><summary className={styles.iconButton} aria-label="Export" title="Export"><ActionIcon name="download" /></summary>
                 <div className={styles.exportOptions} onClick={event => { event.currentTarget.closest("details").open = false }} onKeyDown={event => {
                   if (event.key === "Escape") { const details = event.currentTarget.closest("details"); details.open = false; details.querySelector("summary").focus() }
                 }}>
@@ -502,9 +502,9 @@ export default class ChordSheetPage extends React.Component {
               </details>
               <button className={styles.iconButton} type="button" title="Save sheet" aria-label="Save sheet" disabled={!title.trim() && !source.trim()} onClick={() => this.save()}><ActionIcon name="save" /></button>
               <button className={styles.iconButton} type="button" title="Delete saved sheet" aria-label="Delete saved sheet" disabled={!sheets.some(sheet => sheet.id === activeId)} onClick={() => this.remove()}><ActionIcon name="trash" /></button>
+              <button type="button" className={styles.iconButton} aria-label="Choose voicings" title="Choose voicings" aria-controls="sheet-voicing-panel" aria-expanded={this.state.voicingsOpen} onClick={() => { this.pauseScroll(); this.setState({voicingsOpen: !this.state.voicingsOpen}) }}><IconVoicings /></button>
             </div>
           </div>
-          <button type="button" className={styles.iconButton} aria-label="Choose voicings" title="Choose voicings" aria-controls="sheet-voicing-panel" aria-expanded={this.state.voicingsOpen} onClick={() => { this.pauseScroll(); this.setState({voicingsOpen: !this.state.voicingsOpen}) }}><IconVoicings /></button>
           <label>Song title<input value={title} maxLength={SHEET_TITLE_LIMIT} onChange={event => this.setState({title: event.target.value})} /></label>
           <label>Chords and lyrics<textarea ref={this.editorInput} onBlur={event => { this.insertPosition = event.currentTarget.selectionStart }} onSelect={event => { this.insertPosition = event.currentTarget.selectionStart }} value={source} maxLength={SHEET_SOURCE_LIMIT} rows={16} onChange={event => this.setState({source: event.target.value})} /></label>
         </section>

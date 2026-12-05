@@ -125,13 +125,15 @@ describe("Trimmed tool UI", () => {
     expect(text).not.toContain("A (1) · C (♭3)")
     expect(text).toContain("Two-octave piano")
   })
-  it("places the matches label outside the box and tabs before its content", () => {
+  it("keeps the matches heading and diagram size together above the tabs", () => {
     const page = new Lab({})
     page.state.frets = [null, 3, 2, 3, 1, null]
     const section = elements(page.render()).find(node => node.props?.["aria-labelledby"] === "chord-matches-heading")
     const children = React.Children.toArray(section.props.children)
-    expect(children[0].type).toBe("h2")
-    expect(children[0].props.children).toBe("Chord Matches")
+    const [title, size] = React.Children.toArray(children[0].props.children)
+    expect(title.type).toBe("h2")
+    expect(title.props.children).toBe("Chord Matches")
+    expect(size.type.name).toBe("DiagramSize")
     expect(React.Children.toArray(children[1].props.children)[0].props.role).toBe("tablist")
     const text = html(section)
     expect(text.indexOf('role="tablist"')).toBeLessThan(text.indexOf('<figure'))

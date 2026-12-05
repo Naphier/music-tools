@@ -3,19 +3,16 @@ import NoteList from "st/note_list"
 import ChordList from "st/chord_list"
 import NoteStats from "st/note_stats"
 import SlideToZero from "st/slide_to_zero"
-import Slider from "st/components/slider"
-import sliderStyles from "st/components/slider.module.css"
 import Keyboard from "st/components/keyboard"
 import StatsLightbox from "st/components/sight_reading/stats_lightbox"
 import Hotkeys from "st/components/hotkeys"
-import {IconEye} from "st/components/control_icons"
+import {ActionIcon, IconEye} from "st/components/control_icons"
 import IconReset from "st/components/reset_icon"
 import Toast from "st/components/toast"
 import BuildInfo from "st/components/build_info"
 
 import styles from "./sight_reading_page.module.css"
 import staffStyles from "st/components/staff.module.css"
-import sharedStyles from "st/components/shared.module.css"
 
 import {KeySignature, noteName, parseNote} from "st/music"
 import {STAVES, GENERATORS} from "st/data"
@@ -144,6 +141,7 @@ export default class SightReadingPage extends React.Component {
       }
     })
 
+    document.addEventListener("fullscreenchange", this.onFullscreenChange)
     document.addEventListener("webkitfullscreenchange", this.onFullscreenChange)
   }
 
@@ -151,6 +149,7 @@ export default class SightReadingPage extends React.Component {
     this.mounted = false
     this.preferenceStore.stop()
     this.state.slider?.cancel()
+    document.removeEventListener("fullscreenchange", this.onFullscreenChange)
     document.removeEventListener("webkitfullscreenchange", this.onFullscreenChange)
 
     if (this.nosleep && this.state.fullscreen) {
@@ -158,22 +157,15 @@ export default class SightReadingPage extends React.Component {
     }
   }
 
-  onFullscreenChange(event) {
-    if (document.webkitIsFullScreen) {
-      console.log("is mobile", isMobile())
-      if (isMobile()) {
-        this.nosleep = this.nosleep || new NoSleep()
-        this.nosleep.enable()
-      }
+  onFullscreenChange() {
+    const fullscreen = (document.fullscreenElement || document.webkitFullscreenElement) === this.refs.page_container
+    if (fullscreen && isMobile()) {
+      this.nosleep ||= new NoSleep()
+      this.nosleep.enable()
     } else {
-      if (this.nosleep) {
-        this.nosleep.disable()
-      }
+      this.nosleep?.disable()
     }
-
-    this.setState({
-      fullscreen: document.webkitIsFullScreen
-    })
+    this.setState({fullscreen})
   }
 
   // This generates a new set of notes, appropriate for when the generator or
@@ -413,14 +405,6 @@ export default class SightReadingPage extends React.Component {
     }
   }
 
-  toggleMode() {
-    if (this.state.mode == "wait") {
-      this.enterScrollMode();
-    } else {
-      this.enterWaitMode();
-    }
-  }
-
   enterWaitMode() {
     if (this.state.slider) {
       this.state.slider.cancel();
@@ -505,37 +489,29 @@ export default class SightReadingPage extends React.Component {
     this.staff.setOffset(value);
   }
 
-  toggleFullscreen() {
-    let el = this.refs.page_container
-    if (el.webkitRequestFullscreen) {
+  async toggleFullscreen() {
+    const el = this.refs.page_container
+    try {
       if (this.state.fullscreen) {
-        document.webkitExitFullscreen()
+        const exit = document.exitFullscreen || document.webkitExitFullscreen
+        await exit?.call(document)
         return
       }
 
-      el.webkitRequestFullscreen()
-      if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
-        window.screen.orientation.lock("landscape")
-      }
+      const enter = el.requestFullscreen || el.webkitRequestFullscreen
+      await enter?.call(el)
+      if (isMobile()) await window.screen.orientation?.lock?.("landscape")
+    } catch {
+      // Fullscreen and orientation locks may be unavailable in embedded browsers.
     }
   }
 
   toggleSettings() {
-    this.setState({
-      settingsOpen: !this.state.settingsOpen
-    });
-    this.recalcFlex();
+    this.setState(state => ({settingsOpen: !state.settingsOpen}))
   }
 
   toggleKeyboard() {
-    this.setState({keyboardOpen: !this.state.keyboardOpen});
-    this.recalcFlex();
-  }
-
-  recalcFlex() {
-    this.refs.workspace.style.height = "0px";
-    this.refs.workspace.offsetHeight;
-    this.refs.workspace.style.height = "auto";
+    this.setState(state => ({keyboardOpen: !state.keyboardOpen}))
   }
 
   resetStats() {
@@ -561,24 +537,20 @@ export default class SightReadingPage extends React.Component {
       ref="page_container"
       className={classNames(styles.sight_reading_page, {
         [styles.fullscreen]: this.state.fullscreen,
-        keyboard_open: this.state.keyboardOpen,
         settings_open: this.state.settingsOpen,
         [styles.scroll_mode]: this.state.mode == "scroll",
-        [styles.wait_mode]: this.state.mode == "wait",
     })}>
       <Toast
         message={this.state.preferenceStatus}
         notificationId={this.state.preferenceNotificationId}
         onDismiss={() => this.setState({preferenceStatus: null})} />
       {this.renderWorkspace()}
-      {this.renderKeyboard()}
 
       <TransitionGroup>
         {this.renderSettings()}
       </TransitionGroup>
 
       <footer className={styles.build_footer}><BuildInfo /></footer>
-      {this.renderKeyboardToggle()}
       <Hotkeys keyMap={this.keyMap} />
     </div>;
   }
@@ -643,88 +615,61 @@ export default class SightReadingPage extends React.Component {
   }
 
   renderWorkspace() {
-    const streak = <div className={sharedStyles.stat_container}>
-      <div className={sharedStyles.value}>{this.state.stats.streak}</div>
-      <div className={sharedStyles.label}>streak</div>
-      <small className={styles.last_streak}>Last streak: {this.state.stats.lastStreak}</small>
+    const {currentStaff, fullscreen, mode, scrollSpeed, settingsOpen, stats} = this.state
+    const statsLabel = `Session stats: ${stats.hits} hits, ${stats.misses} misses`
+    const staffLabel = currentStaff?.name
+
+    const heading = <div className={styles.workspace_header}>
+      <h1>Sight Reading</h1>
+      <div className={styles.controls}>
+        {staffLabel && <span className={styles.staff_name}>{staffLabel === "grand" ? "Grand staff" : staffLabel}</span>}
+        <button type="button" className={styles.icon_button} aria-label="Configure trainer" title="Configure trainer"
+          aria-expanded={settingsOpen} onClick={() => this.toggleSettings()}>
+          <ActionIcon name="settings" />
+        </button>
+        {(document.fullscreenEnabled || document.body.webkitRequestFullscreen) && <button type="button"
+          className={styles.icon_button} aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+          title={fullscreen ? "Exit fullscreen" : "Fullscreen"} onClick={() => this.toggleFullscreen()}>
+          <ActionIcon name={fullscreen ? "close" : "fullscreen"} />
+        </button>}
+      </div>
     </div>
 
-    let fullscreenButton
-    if (document.body.webkitRequestFullscreen && !this.state.fullscreen) {
-      fullscreenButton = <button
-        type="button"
-        onClick={e => this.toggleFullscreen()}
-      >Fullscreen</button>
-    }
-
-    let header = <div className={styles.workspace_header}>
-      <div className="header_buttons">
-        <button
-          onClick={this.toggleSettings.bind(this)}
-          className="settings_toggle">
-          Configure
-        </button>
-        {" "}
-        {fullscreenButton}
-      </div>
-
+    const session = <div className={styles.session_header}>
       <div className={styles.stats}>
-        {streak}
-
-        <div className={sharedStyles.stat_container} onClick={this.openStatsLightbox.bind(this)}>
-          <div className={sharedStyles.value}>{this.state.stats.hits}</div>
-          <div className={sharedStyles.label}>hits</div>
-        </div>
-
-        <div className={sharedStyles.stat_container} onClick={this.openStatsLightbox.bind(this)}>
-          <div className={sharedStyles.value}>{this.state.stats.misses}</div>
-          <div className={sharedStyles.label}>misses</div>
-        </div>
-        <button
-          type="button"
-          className={styles.reset_stats}
-          aria-label="Reset session stats"
-          title="Reset session stats"
-          onClick={() => this.resetStats()}>
+        <span className={styles.streak} title={`Last streak: ${stats.lastStreak}`}>
+          <ActionIcon name="flame" size={16} /><strong>{stats.streak}</strong> Streak
+        </span>
+        <button type="button" className={styles.session_stats} aria-label={statsLabel}
+          title="Session stats" onClick={() => this.openStatsLightbox()}>
+          <span><strong>{stats.hits}</strong> Hits</span>
+          <span><strong>{stats.misses}</strong> Misses</span>
+        </button>
+      </div>
+      <div className={styles.controls}>
+        <button type="button" className={styles.icon_button} aria-label="Reset session stats"
+          title="Reset session stats" onClick={() => this.resetStats()}>
           <IconReset width={20} />
         </button>
+        {this.renderKeyboardToggle()}
       </div>
     </div>
 
-    let debug = <div className="debug">
-      <pre>
-        held: {JSON.stringify(this.state.heldNotes)}
-        {" "}
-        touched: {JSON.stringify(this.state.touchedNotes)}
-      </pre>
-    </div>
-
-    let toolbar = <div className={styles.toolbar}>
-      <div className={styles.labeled_tool}>
-        <span className={styles.label}>Mode</span>
-        <div
-          onClick={this.toggleMode.bind(this)}
-          className={classNames(styles.toggle_switch, {
-            first: this.state.mode == "wait",
-            [styles.second]: this.state.mode == "scroll",
-          })}>
-          <span className={styles.toggle_option}>Wait</span>
-          <span className={styles.toggle_option}>Scroll</span>
-        </div>
+    const toolbar = <div className={styles.toolbar}>
+      <div className={styles.controls} role="group" aria-label="Practice mode">
+        <button type="button" aria-pressed={mode === "wait"} onClick={() => {
+          if (mode !== "wait") this.enterWaitMode()
+        }}>Wait</button>
+        <button type="button" aria-pressed={mode === "scroll"} onClick={() => {
+          if (mode !== "scroll") this.enterScrollMode()
+        }}>Scroll</button>
       </div>
-
-      <span className={classNames("speed_picker", sliderStyles.slider_input, "slider_input")}>
-        <span className={classNames(sliderStyles.slider_label, "slider_label")}>Speed</span>
-        <Slider
-          min={50}
-          max={300}
-          disabled={this.state.mode == "scroll"}
-          onChange={(value) => this.setState({
-            scrollSpeed: Math.round(value)
-          })}
-          value={+this.state.scrollSpeed} />
-        <span className={classNames(sliderStyles.slider_value, "slider_value")}>{ this.state.scrollSpeed }</span>
-      </span>
+      <label className={styles.speed}>
+        Speed
+        <input type="range" min="50" max="300" disabled={mode === "scroll"} value={scrollSpeed}
+          onChange={event => this.setState({scrollSpeed: Number(event.target.value)})} />
+        <output>{scrollSpeed}</output>
+      </label>
     </div>
 
     let staff
@@ -754,13 +699,17 @@ export default class SightReadingPage extends React.Component {
       }
     }
 
-    return <div ref="workspace" className={styles.workspace}>
+    return <div className={styles.workspace}>
       <div className={styles.workspace_wrapper}>
-        {header}
-        <div className={classNames(staffStyles.staff_wrapper, styles.staff_wrapper)}>
-          {staff}
-        </div>
-        {toolbar}
+        {heading}
+        <section className={styles.session} aria-label="Practice session">
+          {session}
+          <div className={classNames(staffStyles.staff_wrapper, styles.staff_wrapper)}>
+            {staff}
+          </div>
+          {toolbar}
+          {this.renderKeyboard()}
+        </section>
       </div>
     </div>;
   }
