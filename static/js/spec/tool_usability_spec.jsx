@@ -1,5 +1,6 @@
 import * as React from "react"
 import PracticeTimer from "st/components/practice_timer"
+import {compileRoutine} from "st/practice_timer"
 import SightReadingPage from "st/components/pages/sight_reading_page"
 import {IconTimer, IconEye} from "st/components/control_icons"
 import {renderToStaticMarkup} from "react-dom/server"
@@ -168,9 +169,10 @@ describe("Icon-only practice controls", () => {
     let button = elements(timer.render()).find(node => node.type === "button")
     expect(button.props["aria-label"]).toBe("Practice timer")
     expect(button.props.children.type).toBe(IconTimer)
-    timer.state = {...timer.state, now: 0, run: {remaining: 1, deadline: 60000}}
+    const timers = [{id: 1, name: "Scales", minutes: 2, seconds: 0, repeats: 1, chime: 0}]
+    timer.state = {...timer.state, timers, plan: compileRoutine(timers), startedAt: 0, elapsed: 60000}
     button = elements(timer.render()).find(node => node.type === "button")
-    expect(button.props["aria-label"]).toContain("1:00")
+    expect(button.props["aria-label"]).toBe("Practice timer, 1:00 remaining")
     expect(button.props.children.type).toBe(IconTimer)
   })
   it("switches the keyboard eye icon and screen-reader action without visible text", () => {

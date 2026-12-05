@@ -16,7 +16,9 @@
     position: fixed;
     right: 12px;
     bottom: 58px;
-    width: min(350px, calc(100vw - 24px));
+    width: min(440px, calc(100vw - 24px));
+    display: grid;
+    gap: 12px;
     max-height: calc(100dvh - 70px);
     overflow: auto;
     box-sizing: border-box;
@@ -28,7 +30,7 @@
     box-shadow: 0 4px 18px rgb(0 0 0 / 20%);
 }
 
-.heading, .fields, .actions {
+.heading, .actions {
     display: flex;
     gap: 8px;
 }
@@ -42,24 +44,166 @@
     margin: 0;
 }
 
-.fields label {
-    flex: 1;
-    min-width: 0;
-}
-
-.fields input {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    margin-top: 4px;
-}
-
 .countdown {
     font-size: 2rem;
     font-variant-numeric: tabular-nums;
-    margin: 12px 0;
 }
 
 .notification {
     --toast-bottom: 60px;
+}
+
+.panel[hidden] {
+    display: none;
+}
+
+.panel :is(button, input, select) {
+    margin: 0;
+    min-height: 36px;
+}
+
+.panel button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 9px;
+}
+
+.panel button:has(svg), .timerHeader button {
+    min-width: 36px;
+}
+
+.panel :is(input, select) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+}
+
+.panel label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+}
+
+.routineBar, .timerHeader, .groupHeader, .progressHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.routineBar {
+    align-items: end;
+}
+
+.routineBar label, .timerName {
+    flex: 1;
+}
+
+.timerHeader .actions {
+    flex-shrink: 0;
+    gap: 4px;
+}
+
+.groupHeader, .progressHeader {
+    justify-content: space-between;
+}
+
+.progressHeader {
+    overflow-wrap: anywhere;
+}
+
+.progressHeader span {
+    flex-shrink: 0;
+}
+
+.rows, .repeatGroup, .subform, .timerRow {
+    display: grid;
+    gap: 8px;
+}
+
+.summary, .timerRow, .subform {
+    padding: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+}
+
+.summary {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+
+.summary progress {
+    grid-column: 1 / -1;
+}
+
+.summary .countdown {
+    font-weight: 700;
+    line-height: 1.1;
+    margin: 0 0 4px;
+}
+
+.panel progress {
+    width: 100%;
+    height: 12px;
+}
+
+.repeatGroup {
+    border-inline-start: 3px solid currentColor;
+    padding-inline-start: 8px;
+}
+
+.timerRow[aria-current] {
+    border-color: currentColor;
+}
+
+.fields, .groupFields {
+    display: grid;
+    gap: 6px;
+    align-items: end;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr) auto;
+}
+
+.groupFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, .7fr);
+}
+
+.fields label, .groupFields label {
+    font-size: .85rem;
+}
+
+.handle {
+    cursor: grab;
+    padding-inline: 2px;
+}
+
+.panel fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+@media (max-width: 500px) {
+    .panel {
+        padding: 12px;
+    }
+
+    .panel :is(input, select, button) {
+        min-height: 44px;
+    }
+
+    .panel button:has(svg), .timerHeader button {
+        min-width: 44px;
+    }
+
+    .fields {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .fields label:nth-child(4) {
+        grid-column: span 2;
+    }
 }
