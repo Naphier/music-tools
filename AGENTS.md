@@ -1,3 +1,29 @@
+# Pull requests and branch sync
+
+- Use `dev` (DEV) as the base for pull requests. If it is missing, create it
+  from the current remote `main`. Skip `dev` only for a patch that must go
+  directly to `main` or the designated production branch (PRD), especially
+  an urgent security patch.
+- At the start of work and before handing it off, fetch `main` and `dev`.
+  Bring any changes from `main` into `dev`. For a normal PR, branch from the
+  updated `dev` or merge it into the existing feature branch. Keep a direct
+  production patch branch based on its production target. Once the patch
+  lands, carry it back through `main` → `dev` → affected feature branches.
+
+# Post-commit CI/CD watch
+
+- After pushing the latest PR commit, when there is no other work to do before
+  handoff or further instruction, watch CI/CD for that PR head for up to
+  10 minutes. Check failures and actionable findings. Fix issues within scope,
+  validate locally, push, and watch the new head again.
+- Allow up to five unattended watch cycles per handoff, including the initial
+  watch. If checks are still pending, use the next window without making an
+  empty commit. Finish early when checks pass and findings are addressed.
+- If checks or findings remain unresolved after five cycles, stop and ask an
+  operator for guidance. Include the current commit, links to the relevant
+  checks, and what remains unresolved. Ask sooner when progress requires
+  operator access or a decision.
+
 # Development and test previews
 
 - GitHub Codespaces is the user's established way to test this site. Prefer a
