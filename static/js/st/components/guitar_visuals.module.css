@@ -1,3 +1,15 @@
+.diagram, .instrument {
+    --note-fill: #eef3fb;
+    --note-ink: #17202e;
+    --note-outline: #64748b;
+    --open-note-stroke: light-dark(var(--note-outline), var(--note-fill));
+}
+.root_note {
+    --note-fill: var(--button-color);
+    --note-ink: var(--text-on-accent);
+    --note-outline: var(--button-color);
+    --open-note-stroke: var(--note-fill);
+}
 .diagram {
     margin: 0;
     max-width: 100%;
@@ -5,8 +17,10 @@
     > svg { display: block; width: 100%; }
     figcaption { text-align: center; font-size: 14px; font-weight: 700; margin: 4px 0 0; }
 }
-.fret_dot { fill: var(--button-color); }
-.finger { fill: var(--text-on-accent); }
+.fret_dot { fill: var(--note-fill); stroke: var(--note-outline); }
+.open_dot { fill: none; stroke: var(--open-note-stroke); }
+.barre { stroke: var(--note-fill); }
+.finger { fill: var(--note-ink); }
 .instrument { min-width: 0; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .scroll { overflow-x: auto; padding: 4px 0; border-radius: var(--radius-panel); }
@@ -36,10 +50,10 @@
 }
 .note, .selected_note { position: relative; display: inline-grid; place-items: center; min-width: 25px; min-height: 25px; border-radius: 50%; font-size: 12px; }
 .note:not(:empty) { background: var(--surface); }
-.selected_note { background: var(--button-color); color: white; font-weight: 700; box-shadow: 0 0 0 2px var(--surface); }
+.selected_note { background: var(--note-fill); color: var(--note-ink); font-weight: 700; box-shadow: 0 0 0 1px var(--note-outline); }
+.selected_note.root_note { outline: 1px solid var(--body-color); outline-offset: 2px; }
 .fret_numbers span { text-align: center; font-size: 12px; padding-top: 8px; small { display: block; line-height: 1; } }
 
-.root_note { outline: 2px solid var(--body-color); outline-offset: 2px; }
 .reset { composes: icon_button from "./ui.module.css"; }
 .diagram { --icon-button-size: 26px; position: relative; box-sizing: border-box; flex: 0 0 auto; }
 .diagram_toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; padding: 0 0 4px; margin-bottom: 4px; border-bottom: 2px solid var(--border-color); min-height: 28px; }
@@ -60,9 +74,8 @@
 @media (pointer: coarse) { .string > button { min-height: 44px; } }
 @media print {
     .diagram_toolbar { display: none !important; }
+    .diagram, .diagram .root_note { --note-fill: #000; --note-ink: #fff; --note-outline: #000; --open-note-stroke: #000; }
     .diagram { color: black; }
-    .fret_dot { fill: #000; }
-    .finger { fill: #fff; }
 }
 
 .size_control { display: flex; flex-direction: column; width: 129px; max-width: 100%; flex: 0 0 129px; margin: 0 0 12px auto; gap: 4px; font-size: 14px; box-sizing: border-box;

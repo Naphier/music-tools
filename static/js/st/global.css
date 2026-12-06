@@ -2,9 +2,9 @@
 
     --upper-layer-z-index: 10;
 
-    --keyboard-height: 180px;
-    --keyboard-height-short: 120px;
-    --keyboard-height-very-short: 90px;
+    --keyboard-height: 225px;
+    --keyboard-height-short: 150px;
+    --keyboard-height-very-short: 112.5px;
 
     --button-color: #2c5dff;
     --text-on-accent: #fff;

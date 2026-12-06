@@ -68,7 +68,7 @@
         &.white {
             background: #f0f3f8;
             width: var(--white-key-width);
-            height: calc(100% - 10px);
+            height: calc(100% - 12.5px);
             margin: 0 1px;
             border-radius: 0 0 var(--radius-control) var(--radius-control);
             box-shadow: 0 0 0 1px #8190a0;
