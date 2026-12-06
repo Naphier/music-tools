@@ -106,9 +106,9 @@ export default function FeedbackPage() {
   }
   return <main className={styles.page}>
     <h1>Help shape the site</h1>
-    <p>Report a problem or suggest a feature. Search open GitHub issues first, then upvote a match or create a new ticket.</p>
-    <p>At {threshold} total votes from this site and GitHub thumbs-up reactions, the maintainer gets a GitHub mention. Each signed-in account gets one website vote per issue.</p>
-    <p>Voting posts your site username publicly on GitHub: “username voted for this from the site”.</p>
+    <p>Search open issues, upvote a match, or submit feedback.</p>
+    <p>Each account gets one vote per issue. The maintainer is notified at {threshold} combined votes.</p>
+    <p>Votes post your site username publicly on GitHub.</p>
     {preview ? <p role="status">Feedback is available on the full site. This frontend preview cannot search, create tickets, or save votes.</p> : <>
       {!signedIn && <p><AuthLink to="/login">Log in</AuthLink> or <AuthLink to="/register">register</AuthLink> to vote or submit. Anyone can search.</p>}
       <form className={styles.search} onSubmit={e => { e.preventDefault(); load(query) }}>
@@ -124,7 +124,7 @@ export default function FeedbackPage() {
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <Toast message={message} onDismiss={() => setMessage("")} />
       {created && <p><a href={created.url} target="_blank" rel="noreferrer">View created issue #{created.number}</a></p>}
-      <section aria-label="Open issues" aria-busy={loading}>
+      <section className={styles.panel} aria-label="Open issues" aria-busy={loading}>
         <h2>{searched ? "Similar open issues" : "Recently updated issues"}</h2>
         {loading ? <p>Searching GitHub…</p> : <>
           {issues.length === 0 && <p>No open issues found{searched ? " for this search" : ""}. Try different keywords before creating a ticket.</p>}
@@ -137,9 +137,9 @@ export default function FeedbackPage() {
           <p>Showing up to {searched ? 20 : 30} issues. Refine your search if you don’t see a match.</p>
         </>}
       </section>
-      <section>
+      <section className={styles.panel}>
         <h2>Create a new ticket</h2>
-        <p>Your title and description will be public on GitHub. Please leave out passwords, email addresses, and other private information.</p>
+        <p>Tickets are public on GitHub. Leave out private information.</p>
         <form className={styles.ticket} onSubmit={submit}>
           <label htmlFor="feedback-title">Title</label>
           <input id="feedback-title" required minLength={8} maxLength={160} value={title} disabled={busy || !signedIn} onChange={e => {
@@ -149,7 +149,7 @@ export default function FeedbackPage() {
           <label htmlFor="feedback-description">Description</label>
           <textarea id="feedback-description" required minLength={20} maxLength={5000} rows={7} disabled={busy || !signedIn} value={description} onChange={e => {
             setDescription(e.target.value); key.current = null
-          }} placeholder="What happened, or what would you like to do? Include steps to reproduce a problem and the result you expected." />
+          }} placeholder="What happened, or what would you like to change?" />
           <label className={styles.review}><input type="checkbox" checked={reviewed} disabled={!searched || searched !== title || loading || busy} onChange={e => setReviewed(e.target.checked)} /> I reviewed the results for this title and none describes my feedback.</label>
           <button disabled={!signedIn || !reviewed || busy || loading}>{busy ? "Saving…" : "Create GitHub issue + upvote"}</button>
           {!reviewed && <p>Enter a title and choose “Find similar issues for this title” before submitting.</p>}

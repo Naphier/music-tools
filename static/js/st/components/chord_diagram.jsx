@@ -62,7 +62,7 @@ export default function ChordDiagram({frets, fingers, name = "Guitar chord", lab
             : fret === 0 ? <><circle cx={x} cy="28" r="8" fill="none" stroke="currentColor" strokeWidth="2" />
                 {labels !== "fingers" && <text x={x} y="12" textAnchor="middle" fill="currentColor" fontSize="18">{labels === "both" ? `${note} ${interval}` : text}</text>}</>
               : <>
-                <circle cx={x} cy={50 + (fret - start + .5) * spacing} r={labels === "both" ? 20 : 14} fill="currentColor" />
+                <circle cx={x} cy={50 + (fret - start + .5) * spacing} r={labels === "both" ? 20 : 14} className={styles.fret_dot} />
                 {text && <text x={x} y={labels === "both" ? y - 2 : y + 6} textAnchor="middle"
                   className={styles.finger} fontSize="18" fontWeight="700">{text}</text>}
                 {labels === "both" && <text x={x} y={y + 16} textAnchor="middle" className={styles.finger} fontSize="18">{interval}</text>}

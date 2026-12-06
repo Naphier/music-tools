@@ -5,11 +5,11 @@
 }
 
 .summary {
-    margin-bottom: 2rem;
+    margin-bottom: var(--panel-gap);
 }
 
 .share_stats {
-    margin-top: 2rem;
+    margin-top: var(--panel-gap);
 
     summary {
         cursor: pointer;

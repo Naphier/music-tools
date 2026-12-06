@@ -1,262 +1,137 @@
 .sight_reading_page {
     position: absolute;
-    inset: 50px 0 0 var(--navigation-offset, 0px);
+    inset: var(--header-height) 0 0 var(--navigation-offset, 0px);
     background: var(--body-background);
-    --trainer-keyboard-height: var(--keyboard-height);
     --build-footer-height: 24px;
     --toast-top: 20px;
     --toast-bottom: auto;
-
-    @media (max-width: 1100px) {
-        --trainer-keyboard-height: var(--keyboard-height-short);
-    }
-
-    @media (max-width: 800px) {
-        --trainer-keyboard-height: var(--keyboard-height-very-short);
-    }
-
-    /* Empty rules to export class names that are only styled in nested/compound contexts */
-    .fullscreen {}
-    .stats {}
-    .second {}
-
-    /* Workspace styles (migrated from main.scss since only used by this page) */
-    .workspace {
-        display: flex;
-
-        @media (max-width: 1100px) {
-            display: block;
-        }
-
-        justify-content: center;
-        align-items: center;
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: var(--build-footer-height);
-        overflow: auto;
-    }
-
-    /*
-     * keyboard_open, settings_open stay as global classes because:
-     * - settings_open affects .header styles in main.scss
-     * - Using :global() allows these modifiers to work with both global header
-     *   styles and our scoped workspace styles
-     */
-    &:global(.keyboard_open) .workspace {
-        bottom: calc(var(--trainer-keyboard-height) + var(--build-footer-height));
-    }
-
-    &:global(.settings_open) .workspace {
-        left: var(--settings-panel-width);
-    }
-
-    &.fullscreen {
-        inset: 0;
-        --navigation-offset: 0px;
-        --build-footer-height: 0px;
-        width: 100%;
-        height: 100%;
-
-        .workspace {
-            top: 0;
-        }
-
-        .workspace_header, .keyboard_toggle, .toolbar, .build_footer {
-            display: none;
-        }
-    }
-
-    .workspace_header {
-        margin-bottom: 20px;
-        display: flex;
-        align-items: center;
-
-        > button {
-            margin-right: 10px;
-        }
-
-        .stats {
-            text-align: right;
-            flex: 1;
-        }
-
-        @media (max-width: 1100px) {
-            margin-top: 20px;
-            padding-left: 20px;
-            padding-right: 20px;
-        }
-
-        .stats {
-            white-space: nowrap;
-        }
-    }
-
-    .workspace_wrapper {
-        flex: 1;
-        max-width: var(--default-width);
-        width: 100%;
-
-        @media (max-width: 1100px) {
-            max-width: none;
-        }
-    }
-
-    .toolbar {
-        margin: 20px 0;
-        display: flex;
-        align-items: center;
-        justify-content: end;
-        gap: 10px;
-
-        @media (max-width: 1100px) {
-            padding: 0 20px;
-            margin-bottom: 40px;
-        }
-
-        @media (max-width: 500px) {
-            flex-direction: column;
-            align-items: flex-end;
-        }
-
-        > .labeled_tool {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-
-            .label {
-                font-size: 14px;
-                color: var(--body-color);
-            }
-        }
-
-        > :global(.slider_input) {
-            margin: 0;
-        }
-    }
-
-    .toggle_switch {
-        flex: none;
-        border: 2px solid var(--border-color);
-        border-radius: 4px;
-        background: var(--surface);
-        position: relative;
-        font-weight: bold;
-        font-size: 13px;
-        cursor: pointer;
-        user-select: none;
-        overflow: hidden;
-
-        &::before {
-            position: absolute;
-            content: "";
-            width: 50%;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            background: #595982;
-            z-index: 1;
-            border-radius: 2px;
-            transition: 0.1s ease all;
-            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-        }
-
-        &.second {
-            &::before {
-                left: 50%;
-                right: 2px;
-            }
-
-            .toggle_option {
-                &:nth-child(1) {
-                    color: var(--body-color);
-                }
-
-                &:nth-child(2) {
-                    color: white;
-                }
-            }
-        }
-
-        .toggle_option {
-            &:nth-child(2) {
-                color: var(--body-color);
-            }
-
-            display: inline-block;
-            position: relative;
-            z-index: 2;
-            width: 60px;
-            color: white;
-            text-align: center;
-            padding: 4px 10px;
-        }
-    }
-
-    .trainer_keyboard {
-        bottom: var(--build-footer-height);
-    }
-
-    .build_footer {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: var(--build-footer-height);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: var(--text-muted);
-        background: var(--body-background);
-        font-size: 12px;
-    }
-
-    .keyboard_toggle {
-        position: absolute;
-        z-index: 2;
-        bottom: calc(var(--build-footer-height) + 10px);
-        right: 68px;
-        min-width: 44px;
-        min-height: var(--control-height);
-        display: grid;
-        place-items: center;
-        padding: 10px;
-    }
-
-    &:global(.keyboard_open) .keyboard_toggle {
-        bottom: calc(var(--trainer-keyboard-height) + var(--build-footer-height) + 10px);
-    }
-
-    .reset_stats {
-        margin-left: 1em;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    &.scroll_mode {
-        .staff_wrapper {
-            &::before {
-                content: "";
-                position: absolute;
-                top: 0;
-                bottom: 0;
-                left: calc(50% - 60px);
-                right: 0;
-                width: 120px;
-                background: #9fffb8;
-            }
-        }
-    }
-
-    &.wait_mode {}
-
-    .staff_wrapper {}
 }
 
-.last_streak {
-    display: block;
-    font-size: 0.75rem;
-    margin-top: 4px;
+.workspace {
+    box-sizing: border-box;
+    position: absolute;
+    inset: 0 0 var(--build-footer-height);
+    padding: 20px clamp(12px, 3vw, 28px);
+    overflow: auto;
+}
+
+.sight_reading_page:global(.settings_open) .workspace {
+    inset-inline-start: var(--settings-panel-width);
+}
+
+.workspace_wrapper {
+    width: 100%;
+    max-width: 1200px;
+    min-width: 0;
+    margin: 0 auto;
+}
+
+.workspace_header, .session_header, .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--control-gap);
+}
+.workspace_header {
+    margin-bottom: var(--panel-gap);
+    h1 { margin: 0; }
+}
+.controls, .stats {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--control-gap);
+}
+.staff_name {
+    text-transform: capitalize;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+.session {
+    composes: panel from "../ui.module.css";
+    display: grid;
+    gap: var(--control-gap);
+}
+.staff_wrapper.staff_wrapper {
+    margin: 0;
+    padding: 14px 0 12px 26px;
+    border: 1px solid var(--control-border-color);
+    border-radius: var(--radius-panel);
+    background: var(--score-background);
+}
+.stats { min-width: 0; gap: var(--panel-gap); font-size: 13px; color: var(--text-muted); }
+.stats strong { color: var(--body-color); font-size: 20px; font-variant-numeric: tabular-nums; }
+.streak {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    strong, svg { color: var(--accent-text); }
+}
+.session_stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--panel-gap);
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-muted);
+}
+.icon_button, .keyboard_toggle { composes: icon_button from "../ui.module.css"; }
+.toolbar button[aria-pressed="true"] {
+    --control-fill: var(--button-color);
+    --control-color: var(--text-on-accent);
+    --control-border: var(--button-color);
+}
+.speed {
+    display: flex;
+    align-items: center;
+    gap: var(--control-gap);
+    color: var(--text-muted);
+    font-size: 13px;
+    input { width: clamp(65px, 13vw, 130px); }
+    output { min-width: 3ch; text-align: right; }
+}
+
+.trainer_keyboard.trainer_keyboard {
+    position: relative;
+    inset: auto;
+    height: 96px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-panel);
+    background: var(--score-background);
+}
+
+.build_footer {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--build-footer-height);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    background: var(--body-background);
+    font-size: 12px;
+}
+.scroll_mode .staff_wrapper::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(50% - 60px);
+    width: 120px;
+    background: var(--accent-surface);
+    pointer-events: none;
+}
+.fullscreen {
+    inset: 0;
+    --navigation-offset: 0px;
+    --build-footer-height: 0px;
+    .build_footer, .staff_name { display: none; }
+}
+@media (max-width: 760px) {
+    .sight_reading_page:global(.settings_open) .workspace { inset-inline-start: 0; }
+    .workspace { padding-top: 12px; }
+    .staff_wrapper.staff_wrapper { padding-inline-start: 12px; }
+    .session { --panel-padding: 8px; }
 }

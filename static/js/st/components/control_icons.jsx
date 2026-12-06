@@ -30,6 +30,21 @@ export function IconChordLab() {
 // Reused action glyphs keep stroke, scale and meaning consistent across tools.
 export function ActionIcon({name, size = 20}) {
   const paths = {
+    waveform: <path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/>,
+    keyboard: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v8m5-8v8m5-8v8M3 13h18"/></>,
+    ear: <path d="M6 9a6 6 0 1 1 12 0c0 5-5 5-5 9a3 3 0 0 1-6 0m2-9a3 3 0 1 1 6 0c0 2-3 3-3 5"/>,
+    cards: <><rect x="6" y="6" width="14" height="15" rx="2"/><path d="M16 3H5a2 2 0 0 0-2 2v12m7-6h6m-6 4h6"/></>,
+    grid: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></>,
+    frets: <path d="M3 7h18M3 12h18M3 17h18M6 5v14m6-14v14m6-14v14"/>,
+    book: <path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1v15"/>,
+    plug: <path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0V8m6 10v3"/>,
+    settings: <><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="2.5" fill="var(--surface)"/><circle cx="16" cy="17" r="2.5" fill="var(--surface)"/></>,
+    fullscreen: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>,
+    close: <path d="m6 6 12 12M18 6 6 18"/>,
+    upload: <path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>,
+    download: <path d="M12 4v12m-5-5 5 5 5-5M4 16v4h16v-4"/>,
+    search: <><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></>,
+    flame: <path d="M12 3c2 4 .5 6 2.5 8 1-.5 1.5-1.5 2-3 2 2 3 4 3 6.5a7.5 7.5 0 1 1-15 0C4.5 11 7 8 9 6c-1 4 0 5 1 5 2-2 2-5 2-8Z"/>,
     help: <><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17v.5"/></>,
     feedback: <><path d="M21 11a8 8 0 0 1-8 8H8l-5 3V5a2 2 0 0 1 2-2h8a8 8 0 0 1 8 8Z"/><path d="M7 8h9M7 12h6"/></>,
     coffee: <path d="M3 8h14v5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8ZM17 9h2a2.5 2.5 0 0 1 0 5h-2M3 21h15M8 3v2M12 3v2"/>,

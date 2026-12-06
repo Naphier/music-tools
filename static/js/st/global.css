@@ -1,7 +1,4 @@
-@import "../../fonts/Raleway/stylesheet.css";
-
 :root {
-    --border-color: #a2a2a2;
 
     --upper-layer-z-index: 10;
 
@@ -9,23 +6,23 @@
     --keyboard-height-short: 120px;
     --keyboard-height-very-short: 90px;
 
-    --button-color: #727290;
-    --button-color-highlight: #e0e0e7;
+    --button-color: #2c5dff;
+    --text-on-accent: #fff;
+    --ui-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono-font: ui-monospace, "SFMono-Regular", Consolas, monospace;
 
     --control-height: 32px;
     --control-font-size: 14px;
-    --radius-control: 4px;
-    --radius-panel: 10px;
-    --panel-padding: 20px;
+    --radius-control: 3px;
+    --radius-panel: 5px;
+    --panel-padding: 14px;
+    --panel-gap: 8px;
+    --control-gap: 6px;
     --control-icon-size: 28px;
     --control-padding-y: 3px;
     --control-padding-x: 10px;
 
-    --default-width: 900px;
     --line-spacing: 30px;
-
-    --body-background: #e7e7e7;
-    --body-color: #333333;
 
     --settings-panel-width: 270px;
 
@@ -35,65 +32,61 @@
 
     --error-color: #d14343;
 
-    --header-height: 50px;
+    --header-height: 56px;
 }
 
 body {
     color: var(--body-color);
     background: var(--body-background);
-    font-family: 'Raleway', sans-serif;
+    font-family: var(--ui-font);
     margin: 0;
     padding: 0;
 }
 
-:focus {
-    outline-color: rgba(0, 0, 255, 0.2);
+h1 {
+    margin: 0 0 var(--panel-gap);
+    font-size: clamp(1.75rem, 3.2vw, 2.625rem);
+    line-height: 1.1;
+    letter-spacing: -.045em;
 }
 
 button, .button {
-    color: white;
-    font-weight: bold;
-    font-family: 'Raleway', sans-serif;
-    font-size: var(--control-font-size);
-    border: 0;
-    background: var(--button-color);
     box-sizing: border-box;
     min-height: var(--control-height);
-    line-height: 1.25;
     padding: var(--control-padding-y) var(--control-padding-x);
+    color: var(--control-color, var(--body-color));
+    background: var(--control-fill, var(--control-background));
+    border: 1px solid var(--control-border, var(--control-border-color));
     border-radius: var(--radius-control);
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2);
-    border: 1px solid var(--button-color);
+    font: 600 var(--control-font-size)/1.25 var(--ui-font);
     cursor: pointer;
     text-decoration: none;
 
-    &:focus {
-        outline: none;
-        box-shadow: inset 0 0 0 1px rgba(0,0,0,0.2), 0 0 0 2px rgba(0, 0, 255, 0.2);
-    }
-
-    &:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
-
-    &:hover {
-        background: color-mix(in oklab, var(--button-color), white 2%);
-        color: white;
+    &:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--control-fill, var(--control-background)), var(--body-color) 9%);
+        color: var(--control-color, var(--body-color));
     }
 
     &:disabled {
-        background: color-mix(in oklab, var(--button-color), white 55%);
-        opacity: 0.8;
+        opacity: .58;
         cursor: default;
     }
 
     &.outline {
         background: var(--surface);
-        color: color-mix(in oklab, var(--button-color), black 10%);
+        color: var(--accent-text);
     }
 
     &.big_button {
-        font-size: 18px;
-        padding: 5px 14px;
+        font-size: 16px;
+        padding: 5px 12px;
     }
+}
+
+.primary_button, .big_button, button[type="submit"] {
+    --control-fill: var(--button-color);
+    --control-border: var(--button-color);
+    --control-color: var(--text-on-accent);
 }
 
 blockquote {
@@ -117,63 +110,105 @@ blockquote {
 }
 
 a {
-    color: var(--button-color);
-    &:hover {
-        color: color-mix(in oklab, var(--button-color), black 10%);
-    }
+    color: var(--accent-text);
+    &:hover { color: color-mix(in srgb, var(--accent-text), var(--body-color) 16%); }
 }
 
-.header_spacer {
-    height: 50px;
-}
-
+.header_spacer { height: var(--header-height); }
 
 :root {
     color-scheme: light;
+    --body-background: #f7f8fb;
+    --body-color: #141a2c;
     --surface: #fff;
-    --surface-muted: #f3f3f3;
-    --text-muted: #666;
-    --focus-color: #426ad1;
+    --chrome-background: #fff;
+    --surface-muted: #edf1f7;
+    --input-background: #fff;
+    --score-background: #fffefa;
+    --text-muted: #555e70;
+    --border-color: #d2dae7;
+    --control-background: #f2f5fa;
+    --control-border-color: #909db0;
+    --accent-text: #2046e5;
+    --accent-surface: #e6eeff;
+    --button-color-highlight: #e6eeff;
+    --focus-color: #2353ed;
     --notation-filter: none;
-    --modal-backdrop: rgba(255, 255, 255, 0.8);
-    --drum-step-background: #ededf3;
-    --drum-step-border: #d7d7e2;
-    --drum-label-background: #f0f0f6;
-    --drum-label-color: #37374e;
+    --modal-backdrop: rgb(22 33 54 / 50%);
+    --drum-step-background: #edf1f7;
+    --drum-step-border: #bac6d7;
+    --drum-label-background: var(--surface-muted);
+    --drum-label-color: var(--body-color);
+    --playhead-color: #006652;
 }
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --body-background: #181a21;
-    --body-color: #e6e8f0;
-    --surface: #232631;
-    --surface-muted: #303440;
-    --text-muted: #b0b5c6;
-    --border-color: #656b7d;
-    --button-color: #7777a8;
-    --button-color-highlight: #42465b;
-    --focus-color: #b6bfff;
+    --body-background: #0b0e12;
+    --body-color: #f2f5fa;
+    --surface: #151a21;
+    --chrome-background: #101318;
+    --surface-muted: #202833;
+    --input-background: #0e1217;
+    --score-background: #10141a;
+    --text-muted: #aeb9c8;
+    --border-color: #343d49;
+    --control-background: #202730;
+    --control-border-color: #677589;
+    --accent-text: #82acff;
+    --accent-surface: #152649;
+    --button-color-highlight: #223453;
+    --focus-color: #8bb6ff;
     --notation-filter: invert(1) hue-rotate(180deg);
-    --error-color: #ff9292;
-    --modal-backdrop: rgba(0, 0, 0, 0.75);
-    --drum-step-background: #303440;
-    --drum-step-border: #555b6d;
-    --drum-label-background: #303440;
-    --drum-label-color: #e6e8f0;
+    --error-color: #ffbbaa;
+    --modal-backdrop: rgb(3 7 11 / 72%);
+    --drum-step-background: #202833;
+    --drum-step-border: #424d5c;
+    --playhead-color: #78dfc7;
 }
+:root { accent-color: var(--button-color); }
+
 input, select, textarea {
     color: var(--body-color);
-    background-color: var(--surface);
-    border-color: var(--border-color);
+    background-color: var(--input-background);
+    border-color: var(--control-border-color);
 }
 :focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 
 /* Shared compact form controls; leave musical surfaces and range inputs alone. */
-select, input:is([type="text"], [type="search"], [type="number"], [type="email"], [type="password"]) {
+select, textarea, input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="email"], [type="password"]) {
     box-sizing: border-box;
     min-height: var(--control-height);
     padding: var(--control-padding-y) var(--control-padding-x);
     font: inherit;
     line-height: 1.25;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--control-border-color);
     border-radius: var(--radius-control);
+}
+
+.admin_header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--control-gap);
+    min-height: var(--header-height);
+    padding-inline: clamp(12px, 3vw, 28px);
+    background: var(--chrome-background);
+    border-bottom: 1px solid var(--border-color);
+}
+.admin_header a { text-decoration: none; font-weight: 650; }
+.admin_content { max-width: 1200px; margin: 0 auto; padding: 20px clamp(12px, 3vw, 28px); }
+.admin_page_heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+.admin_grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--panel-gap); }
+.admin_full_row { grid-column: 1 / -1; }
+.admin_panel {
+    min-width: 0;
+    overflow: auto;
+    padding: var(--panel-padding);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    h2 { margin: 0 0 var(--panel-gap); font-size: 1.2rem; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    :is(th, td) { border-bottom: 1px solid var(--border-color); padding: 7px 8px; text-align: start; overflow-wrap: anywhere; }
+    th { color: var(--text-muted); }
 }

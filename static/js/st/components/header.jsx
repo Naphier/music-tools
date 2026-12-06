@@ -4,7 +4,7 @@ import {Link, NavLink} from "react-router-dom"
 
 import {trigger} from "st/events"
 import MidiButton from "st/components/midi_button"
-import {ActionIcon} from "st/components/control_icons"
+import {ActionIcon, IconChordLab} from "st/components/control_icons"
 import {AuthLink} from "st/components/auth_navigation"
 import ThemePicker from "st/components/theme_picker"
 
@@ -19,8 +19,22 @@ export default class Header extends React.Component {
   constructor(props) {
     super(props)
     this.state = {
-      menuOpen: true
+      menuOpen: !globalThis.window?.matchMedia?.("(max-width: 760px)").matches
     }
+  }
+
+  renderAccountLinks(layout) {
+    const user = getSession()?.currentUser
+
+    return <div className={classNames(styles.account_area, layout)}>
+      {user ? <>
+        <NavLink className={styles.username} to="/account">{user.displayName || user.username}</NavLink>
+        <a href="#" onClick={this.props.doLogout}>Log out</a>
+      </> : <>
+        <AuthLink to="/login" {...toggleActive}>Log in</AuthLink>
+        <AuthLink to="/register" {...toggleActive}>Register</AuthLink>
+      </>}
+    </div>
   }
 
   renderNavigationMenu() {
@@ -29,28 +43,11 @@ export default class Header extends React.Component {
     let menu = null
 
     if (this.state.menuOpen) {
-      let accountArea = null
-      const session = getSession() || {}
-
-      if (session.currentUser) {
-        accountArea = <div className={classNames(styles.account_area, styles.logged_in)}>
-          <NavLink className={styles.username} to="/account">
-            {session.currentUser.displayName || session.currentUser.username}
-          </NavLink>
-          <a href="#" onClick={this.props.doLogout}>Log out</a>
-        </div>
-      } else {
-        accountArea = <div className={classNames(styles.account_area, styles.logged_out)}>
-          <AuthLink to="/login" {...toggleActive}>Log in</AuthLink>
-          <AuthLink to="/register" {...toggleActive}>Register</AuthLink>
-        </div>
-      }
-
       menu = <aside id="tool-navigation" className={styles.sidebar} aria-label="Tools and settings"
         onClick={event => {
           if (event.target.closest("a") && window.matchMedia("(max-width: 760px)").matches) this.closeMenu()
         }}>
-        {accountArea}
+        {this.renderAccountLinks(styles.mobile_account)}
         <nav aria-label="Music tools" className={styles.tool_groups}>
           {[
             ["Training", ["root", "ear-training", "flash-cards"]],
@@ -62,7 +59,6 @@ export default class Header extends React.Component {
           </section>)}
         </nav>
         <section className={styles.theme_section}>
-          <div className={styles.midi_button_wrapper}>{this.renderMidiButton()}</div>
           <div className={styles.footer_controls}>
             <NavLink to="/about" aria-label="Guide" title="Guide">
               <ActionIcon name="help" size={22} />
@@ -95,15 +91,15 @@ export default class Header extends React.Component {
 
   getPageLinks() {
     let links = [
-      <NavLink end key="root" to="/" {...toggleActive}>Staff</NavLink>,
-      <NavLink end key="ear-training" to="/ear-training/interval-melodies" {...toggleActive}>Ear</NavLink>,
-      <NavLink end key="flash-cards" to="/flash-cards/note-math" {...toggleActive}>Flash Cards</NavLink>,
-      <NavLink key="play-along" to="/play-along" {...toggleActive}>Play Along</NavLink>,
-      <NavLink key="drum-machine" to="/drum-machine" {...toggleActive}>Drum Machine</NavLink>,
-      <NavLink key="guitar-scales" to="/scales" {...toggleActive}>Scales</NavLink>,
-      <NavLink key="chord-lab" to="/chord-lab" {...toggleActive}>Chord Lab</NavLink>,
-      <NavLink key="chord-sheet" to="/chord-sheet" {...toggleActive}>Chord Sheet</NavLink>,
-      <NavLink key="chord-reference" to="/chord-reference" {...toggleActive}>Chord Reference</NavLink>,
+      <NavLink end key="root" to="/" {...toggleActive}><ActionIcon name="keyboard" size={16} />Staff</NavLink>,
+      <NavLink end key="ear-training" to="/ear-training/interval-melodies" {...toggleActive}><ActionIcon name="ear" size={16} />Ear</NavLink>,
+      <NavLink end key="flash-cards" to="/flash-cards/note-math" {...toggleActive}><ActionIcon name="cards" size={16} />Flash Cards</NavLink>,
+      <NavLink key="play-along" to="/play-along" {...toggleActive}><ActionIcon name="play" size={16} />Play Along</NavLink>,
+      <NavLink key="drum-machine" to="/drum-machine" {...toggleActive}><ActionIcon name="grid" size={16} />Drum Machine</NavLink>,
+      <NavLink key="guitar-scales" to="/scales" {...toggleActive}><ActionIcon name="frets" size={16} />Scales</NavLink>,
+      <NavLink key="chord-lab" to="/chord-lab" {...toggleActive}><IconChordLab />Chord Lab</NavLink>,
+      <NavLink key="chord-sheet" to="/chord-sheet" {...toggleActive}><ActionIcon name="sheet" size={16} />Chord Sheet</NavLink>,
+      <NavLink key="chord-reference" to="/chord-reference" {...toggleActive}><ActionIcon name="book" size={16} />Chord Reference</NavLink>,
       <NavLink end key="feedback" to="/feedback" {...toggleActive} aria-label="Feedback" title="Feedback"><ActionIcon name="feedback" size={22} /></NavLink>,
       <NavLink end key="about" to="/about" {...toggleActive}>Guide</NavLink>,
     ]
@@ -118,7 +114,7 @@ export default class Header extends React.Component {
   }
 
   renderMidiButton() {
-    return <MidiButton
+    return <MidiButton compact
       midiInput={this.props.midiInput}
       pickMidi={() => {
         trigger(this, "pickMidi")
@@ -130,7 +126,7 @@ export default class Header extends React.Component {
       if (!this.state.menuOpen) return
       if (event.key === "Escape") { this.closeMenu(); return }
       if (event.key === "Tab" && window.matchMedia("(max-width: 760px)").matches) {
-        const controls = [...event.currentTarget.querySelectorAll('a, summary, button:not([tabindex="-1"])')]
+        const controls = [...event.currentTarget.querySelectorAll('a, summary, button:not([tabindex="-1"])')].filter(element => element.getClientRects().length)
         const target = event.shiftKey ? controls.at(-1) : controls[0]
         if (event.target === (event.shiftKey ? controls[0] : controls.at(-1))) {
           event.preventDefault()
@@ -140,12 +136,17 @@ export default class Header extends React.Component {
     }}>
       {this.renderNavigationMenu()}
       <Link to="/" className={styles.logo_link}>
-        <span className={styles.wordmark}>Napland <span>Music Tools</span></span>
+        <span className={styles.brand_mark}><ActionIcon name="waveform" size={20} /></span>
+        <span className={styles.wordmark}>Napland Music Tools</span>
       </Link>
       <a className={styles.support_link} href="https://buymeacoffee.com/naphier"
         target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee" title="Buy me a coffee">
         <ActionIcon name="coffee" size={22} />
       </a>
+      <div className={styles.header_actions}>
+        {this.renderMidiButton()}
+        {this.renderAccountLinks(styles.desktop_account)}
+      </div>
     </header>
   }
 }

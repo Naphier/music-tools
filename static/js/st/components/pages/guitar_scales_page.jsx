@@ -18,7 +18,6 @@ export default class GuitarScalesPage extends React.Component {
     const {notes} = guitarScale(root, type, 12)
     return <main className={`${ui.tool_page} ${styles.page}`}>
       <h1>Scales</h1>
-      <p>Explore a scale on guitar or piano.</p>
       <div className={styles.controls}>
         <label>Instrument<select value={instrument} onChange={event => this.setState({instrument: event.target.value})}>
           <option value="guitar">Guitar</option><option value="piano">Piano</option>
@@ -33,8 +32,11 @@ export default class GuitarScalesPage extends React.Component {
           <option value="notes">Notes</option><option value="degrees">Intervals</option><option value="both">Notes and intervals</option>
         </select></label>
       </div>
-      {instrument === "guitar" && <p aria-live="polite">{notes.map(note => `${displayNote(note.name)} (${note.interval})`).join(" · ")}</p>}
-      {instrument === "piano" ? <PianoVisual tones={notes} labels={labels} /> : <GuitarFretboard tones={notes} labels={labels} quiet />}
+      <section className={styles.instrument_panel} aria-labelledby="scale-heading">
+        <h2 id="scale-heading">{displayNote(root)} {type.toLowerCase()}</h2>
+        {instrument === "piano" ? <PianoVisual tones={notes} labels={labels} /> : <GuitarFretboard tones={notes} labels={labels} quiet />}
+        {instrument === "guitar" && <p aria-live="polite">{notes.map(note => `${displayNote(note.name)} (${note.interval})`).join(" · ")}</p>}
+      </section>
       <Toast message={this.state.storageWarning} onDismiss={() => this.setState({storageWarning: null})} />
     </main>
   }

@@ -1,8 +1,8 @@
 {
   "short_name": "Napland Music Tools",
   "name": "Napland Music Tools",
-  "theme_color": "#727290",
-  "background_color": "#727290",
+  "theme_color": "#101318",
+  "background_color": "#0b0e12",
   "icons": [
     {
       "src": "/static/img/icon-144.png",

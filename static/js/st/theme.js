@@ -4,9 +4,9 @@ export const THEMES = ["light", "dark", "system"]
 export function readTheme() {
   try {
     const value = localStorage.getItem(THEME_KEY)
-    return THEMES.includes(value) ? value : "system"
+    return THEMES.includes(value) ? value : "dark"
   } catch {
-    return "system"
+    return "dark"
   }
 }
 

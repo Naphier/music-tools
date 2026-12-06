@@ -12,7 +12,7 @@ import {toggleActive} from "st/components/util"
 
 import pageContainerStyles from "../page_container.module.css"
 import commonStyles from "st/components/common.module.css"
-import sidebarStyles from "st/components/sidebar.module.css"
+import ui from "../ui.module.css"
 import styles from "./songs.module.css"
 
 class SongCell extends React.PureComponent {
@@ -92,12 +92,10 @@ export default class SongsPage extends React.Component {
     }
 
     request.open("GET", url)
-    request.send()
     request.onload = (e) => {
       delete this.request
       try {
         let res = JSON.parse(request.responseText)
-        console.log(res)
         this.setState({
           loading: false,
           songs: res.songs || [],
@@ -108,24 +106,12 @@ export default class SongsPage extends React.Component {
       }
     }
 
+    request.onerror = () => {
+      delete this.request
+      this.setState({loading: false, error_message: "Failed to load songs."})
+    }
     this.request = request
-  }
-
-  renderSidebar() {
-    return <section className={classNames(sidebarStyles.sidebar, styles.sidebar)}>
-      <Link to="/new-song" className={classNames("button", styles.new_song_button)}>Create a new song</Link>
-
-      <nav>
-        <ul>
-          <li>
-            <NavLink end {...toggleActive} to="/play-along">Overview</NavLink>
-          </li>
-          <li>
-            <NavLink end {...toggleActive} to="/play-along/recent">Recently played</NavLink>
-          </li>
-        </ul>
-      </nav>
-    </section>
+    request.send()
   }
 
   renderMySongs() {
@@ -150,21 +136,21 @@ export default class SongsPage extends React.Component {
       songList = <React.Fragment>
         <p>Any songs you create or edit will show up here.</p>
         <p>
-          <Link to="/new-song" className={classNames("button", styles.new_song_button)}>Create a new song</Link>
+          <Link to="/new-song" className="button">Create a new song</Link>
         </p>
       </React.Fragment>
     }
 
-    return <section>
-      <h2>My Songs</h2>
+    return <section className={ui.panel}>
+      <h2>My songs</h2>
       {songList}
     </section>
   }
 
   renderBeginnerSongs() {
-    return <section>
+    return <section className={ui.panel}>
       <h2>Beginner songs</h2>
-      <p>Melody and simple block chords. Start slowly, then adjust the BPM as you learn.</p>
+      <p>Melody and simple chords.</p>
       <ul className={styles.song_cell_list}>{BEGINNER_SONGS.map(song =>
         <li className={styles.song_cell} key={song.id}>
           <div className={styles.song_title}><Link to={song.url}>{song.title}</Link></div>
@@ -199,17 +185,20 @@ export default class SongsPage extends React.Component {
       songList = <p className={commonStyles.empty_message}>No results</p>
     }
 
-    return <section className={classNames(sidebarStyles.content_column, styles.content_column)}>
+    return <div className={styles.library_sections}>
       {this.renderBeginnerSongs()}
-      <section>
+      <section className={ui.panel}>
         <h2>Community songs</h2>
       {songList}
       </section>
       {this.renderMySongs()}
-    </section>
+    </div>
   }
 
   renderRecent() {
+    if (this.state.error_message) {
+      return <p className={commonStyles.empty_message} role="alert">{this.state.error_message}</p>
+    }
     if (!this.state.songs) {
       return <div className={classNames(pageContainerStyles.page_container, styles.page_container)}>Loading...</div>
     }
@@ -226,12 +215,12 @@ export default class SongsPage extends React.Component {
       songList = <p className={commonStyles.empty_message}>No results</p>
     }
 
-    return <section className={classNames(sidebarStyles.content_column, styles.content_column)}>
-      <section>
+    return <div className={styles.library_sections}>
+      <section className={ui.panel}>
         <h2>Recently played</h2>
         {songList}
       </section>
-    </section>
+    </div>
   }
 
   renderContent() {
@@ -252,18 +241,22 @@ export default class SongsPage extends React.Component {
   }
 
   render() {
-    return <div className={classNames(styles.songs_page, sidebarStyles.has_sidebar)}>
-      {this.renderSidebar()}
-      <div className={sidebarStyles.content_column}>
-      {!this.props.filter && <section className={styles.content_column}>
+    return <main className={`${ui.tool_page} ${styles.songs_page}`}>
+      <div className={styles.heading}>
+        <h1>Play Along</h1>
+        <Link to="/new-song" className="button primary_button">New song</Link>
+      </div>
+      <nav className={styles.library_nav} aria-label="Song library">
+        <NavLink end {...toggleActive} to="/play-along">Overview</NavLink>
+        <NavLink end {...toggleActive} to="/play-along/recent">Recently played</NavLink>
+      </nav>
+      {!this.props.filter && <section className={`${ui.panel} ${styles.starter_sheets}`}>
         <h2>Beginner chord songs</h2>
-        <p>Ready to play: open a chord sheet, choose diagrams, and use practice view. Save a copy to customize it.</p>
         <ul>{STARTER_SHEETS.map(sheet => <li key={sheet.id}>
-          <Link to={`/chord-sheet?starter=${sheet.id}`}>{sheet.title}</Link> — {sheet.chords}
+          <Link to={`/chord-sheet?starter=${sheet.id}`}>{sheet.title}</Link> · {sheet.chords}
         </li>)}</ul>
       </section>}
       {this.renderContent()}
-      </div>
-    </div>
+    </main>
   }
 }

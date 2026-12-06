@@ -13,7 +13,7 @@ class Layout extends Widget
         meta charset: "UTF-8"
         title "Napland Music Tools"
         script type: "text/javascript", ->
-          raw [[(function(){var theme="system";try{theme=localStorage.getItem("napland:theme")||theme}catch(e){}var dark=theme==="dark"||(theme!=="light"&&theme!=="dark"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=dark?"dark":"light";document.documentElement.style.colorScheme=dark?"dark":"light"})()]]
+          raw [[(function(){var theme="dark";try{var saved=localStorage.getItem("napland:theme");if(saved==="light"||saved==="system")theme=saved}catch(e){}var dark=theme==="dark"||(theme==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=dark?"dark":"light";document.documentElement.style.colorScheme=dark?"dark":"light"})()]]
         if config._name == "production" or @params.prod_assets
           link rel: "stylesheet", href: "/static/main.min.css?#{buster}"
         else
@@ -32,7 +32,7 @@ class Layout extends Widget
         meta name: "description", content: meta_description
 
         @google_analytics!
-        meta name: "theme-color", content: "#727290"
+        meta name: "theme-color", content: "#101318"
 
       body ->
         div id: "page", ->

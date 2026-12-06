@@ -154,8 +154,8 @@ export default class StatsPage extends React.Component {
         {
           label: "Hits",
           data: hits,
-          backgroundColor: "rgba(170,218,128,0.1)",
-          borderColor: "rgba(170,218,128,0.8)",
+          backgroundColor: "rgba(44,93,255,0.12)",
+          borderColor: "#5487ff",
         },
       ]
     }

@@ -1,48 +1,52 @@
 
-import Users, HourlyHits from require "models"
+import HourlyHits from require "models"
 
-class AdminHome extends require "widgets.page"
-  @needs: {"users", "songs", "counts"}
+class AdminUser extends require "widgets.page"
+  @needs: {"user", "counts"}
 
   inner_content: =>
-    h1 "User"
-    h2 @user\name_for_display!
+    div class: "admin_page_heading", ->
+      h1 @user\name_for_display!
+      a href: "/admin/home", "Back to overview"
+    div class: "admin_grid", ->
+      section class: "admin_panel", -> @render_user!
+      section class: "admin_panel", -> @render_counts!
 
+  render_user: =>
+    h2 "User details"
     element "table", ->
       tr ->
-        td "username"
+        th scope: "row", "Username"
         td @user.username
 
       tr ->
-        td "display_name"
+        th scope: "row", "Display name"
         td @user.display_name
 
       tr ->
-        td "email"
+        th scope: "row", "Email"
         td @user.email
 
       tr ->
-        td "slug"
+        th scope: "row", "Slug"
         td @user.slug
 
       tr ->
-        td "last_active_at"
+        th scope: "row", "Last active"
         td @user.last_active_at
 
       tr ->
-        td "created_at"
+        th scope: "row", "Created"
         td @user.created_at
-
-    @render_counts!
 
   render_counts: =>
     h2 "Recent hits"
     element "table", ->
       thead ->
         tr ->
-          td "day"
-          td "type"
-          td "count"
+          th scope: "col", "day"
+          th scope: "col", "type"
+          th scope: "col", "count"
 
       for tuple in *@counts
         tr ->
