@@ -6,7 +6,7 @@ export const DIAGRAM_LABELS = ["fingers", "notes", "intervals", "both"]
 export function diagramNote(fret, string, tones) {
   const pitch = OPEN_PITCHES[string] + fret
   const tone = tones.find(note => note.pitchClass === pitch % 12)
-  return {note: tone?.name || chordNote(pitch), interval: tone?.interval || ""}
+  return {note: tone?.name || chordNote(pitch), interval: tone?.interval || "", root: tone?.degree === 1}
 }
 export function diagramRange(frets) {
   const stopped = frets.filter(fret => fret > 0)

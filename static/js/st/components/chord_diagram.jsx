@@ -48,21 +48,21 @@ export default function ChordDiagram({frets, fingers, name = "Guitar chord", lab
         if (strings.length < 2 || strings.some(({fret}) => fret !== strings[0].fret)) return null
         const y = 50 + (strings[0].fret - start + .5) * spacing
         return <line key={`barre${finger}`} x1={35 + strings[0].index * spacing} x2={35 + strings.at(-1).index * spacing}
-          y1={y} y2={y} stroke="currentColor" strokeWidth={labels === "both" ? 38 : 26} strokeLinecap="round" />
+          y1={y} y2={y} className={styles.barre} strokeWidth={labels === "both" ? 38 : 26} strokeLinecap="round" />
       })}
       {frets.map((fret, index) => {
         const x = 35 + index * spacing
-        const {note, interval} = fret === null ? {} : diagramNote(fret, index, tones)
+        const {note, interval, root} = fret === null ? {} : diagramNote(fret, index, tones)
         const text = labels === "fingers" ? fingers?.[index] : labels === "notes" ? note : labels === "intervals" ? interval : note
         const y = 50 + (fret - start + .5) * spacing
-        return <g key={index}>
+        return <g key={index} className={root ? styles.root_note : undefined}>
           <line x1={x} x2={x} y1="50" y2={bottom} stroke="currentColor" strokeWidth="1.5" />
           <text x={x} y={bottom + 22} textAnchor="middle" fill="currentColor" fontSize="18">{["E", "A", "D", "G", "B", "e"][index]}</text>
           {fret === null ? <text x={x} y="35" textAnchor="middle" fill="currentColor" fontSize="23">×</text>
-            : fret === 0 ? <><circle cx={x} cy="28" r="8" fill="none" stroke="currentColor" strokeWidth="2" />
+            : fret === 0 ? <><circle cx={x} cy="28" r="8" className={styles.open_dot} strokeWidth="2" />
                 {labels !== "fingers" && <text x={x} y="12" textAnchor="middle" fill="currentColor" fontSize="18">{labels === "both" ? `${note} ${interval}` : text}</text>}</>
               : <>
-                <circle cx={x} cy={50 + (fret - start + .5) * spacing} r={labels === "both" ? 20 : 14} className={styles.fret_dot} />
+                <circle cx={x} cy={y} r={labels === "both" ? 20 : 14} className={styles.fret_dot} />
                 {text && <text x={x} y={labels === "both" ? y - 2 : y + 6} textAnchor="middle"
                   className={styles.finger} fontSize="18" fontWeight="700">{text}</text>}
                 {labels === "both" && <text x={x} y={y + 16} textAnchor="middle" className={styles.finger} fontSize="18">{interval}</text>}

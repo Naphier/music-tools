@@ -15,16 +15,39 @@
 .sectionHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .help { color: var(--body-color); }
 .scroll { overflow-x: auto; padding-bottom: 8px; }
-.grid { border-collapse: separate; border-spacing: 3px; width: max-content; table-layout: fixed; }
-.grid th { font-size: 12px; width: 36px; height: 30px; padding: 0; text-align: center; }
+.grid { --step-width: 48px; --step-height: 19px; border-collapse: separate; border-spacing: 3px 5px; width: max-content; table-layout: fixed; }
+.grid th { font-size: 12px; width: var(--step-width); padding: 0; text-align: center; }
 .grid th.quarter { font-size: 18px; font-weight: 700; }
 .grid th.eighth { font-size: 14px; font-weight: 600; }
 .grid th.sixteenth { font-size: 10px; font-weight: 400; }
 .grid td { padding: 0; }
-.grid th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); width: 140px; min-width: 140px; padding-right: 6px; text-align: left; }
-.grid th button { width: 100%; text-align: left; background: var(--drum-label-background); color: var(--drum-label-color); border-color: var(--border-color); min-height: 36px; }
-.grid .step { display: block; box-sizing: border-box; min-width: 36px; width: 36px; height: 36px; min-height: 36px; max-height: 36px; aspect-ratio: 1; padding: 0; background: var(--drum-step-background); color: var(--text-muted); border-color: var(--drum-step-border); border-radius: var(--radius-control); }
-.grid .step.active { background: var(--button-color); color: var(--text-on-accent); border-color: var(--button-color); }
+.grid th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); width: 118px; min-width: 118px; padding-right: 6px; text-align: left; }
+.grid th button {
+  --control-fill: var(--drum-label-background);
+  --control-color: var(--drum-label-color);
+  --control-height: var(--step-height);
+  --control-border: var(--border-color);
+  width: 100%;
+  padding: 0 6px;
+  text-align: left;
+  font-size: 12px;
+}
+.grid .step {
+  --control-fill: var(--drum-step-background);
+  --control-color: var(--text-muted);
+  --control-height: var(--step-height);
+  --control-border: var(--drum-step-border);
+  display: block;
+  width: var(--step-width);
+  height: var(--step-height);
+  padding: 0;
+  line-height: 1;
+}
+.grid .step.active {
+  --control-fill: var(--button-color);
+  --control-color: var(--text-on-accent);
+  --control-border: var(--button-color);
+}
 .grid .beat { box-shadow: -2px 0 var(--border-color); }
 .grid .playhead { background: var(--accent-surface); }
 .grid .playhead .step { box-shadow: 0 0 0 2px var(--playhead-color); }
@@ -44,7 +67,12 @@
 .nameDialog input { box-sizing: border-box; width: 100%; }
 .nameDialog p { font-size: 13px; line-height: 1.5; }
 .dialogActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
-@media (max-width: 800px) { .heading { align-items: flex-start; flex-direction: column; } .patternManager { align-self: flex-end; } }
+@media (max-width: 800px) {
+  .heading { align-items: flex-start; flex-direction: column; }
+  .patternManager { align-self: flex-end; }
+  .grid { --step-width: 32px; }
+}
+@media (pointer: coarse) { .grid { --step-height: 24px; } }
 @media (max-width: 450px) { .page { padding: 20px 10px; } .panel { padding: 12px; } .presets { grid-template-columns: repeat(2, 1fr); } }
 
 .floatingToggle { margin-top: 8px; }
