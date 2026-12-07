@@ -243,7 +243,7 @@ export default class SongsPage extends React.Component {
   render() {
     return <main className={`${ui.tool_page} ${styles.songs_page}`}>
       <div className={styles.heading}>
-        <h1>Play Along</h1>
+        <h1 className="visually_hidden">Play Along</h1>
         <Link to="/new-song" className="button primary_button">New song</Link>
       </div>
       <nav className={styles.library_nav} aria-label="Song library">

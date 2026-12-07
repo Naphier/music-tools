@@ -19,7 +19,7 @@
 }
 
 
-.page_heading { display: flex; align-items: center; justify-content: space-between; gap: var(--control-gap); flex-wrap: wrap; margin-bottom: var(--panel-gap); h1 { margin: 0; letter-spacing: -.8px; } p { color: var(--text-muted); } }
+.page_heading { display: flex; justify-content: flex-end; margin-bottom: var(--panel-gap); }
 .matches { composes: panel from "../ui.module.css"; margin-top: var(--panel-gap); }
 .analysis { min-width: 0; }
 .match_content { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--panel-gap); padding-top: var(--panel-gap); min-width: 0; }
@@ -39,8 +39,6 @@
 .match_list > button { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .match_list :is(span, small) { font-size: 12px; }
 
-
-.page_heading p { margin: 4px 0; }
 
 .degree_context { margin: var(--control-gap) 0 0; color: var(--text-muted); }
 

@@ -35,7 +35,7 @@
 }
 .workspace_header {
     margin-bottom: var(--panel-gap);
-    h1 { margin: 0; }
+    justify-content: flex-end;
 }
 .controls, .stats {
     display: flex;
@@ -96,7 +96,7 @@
 .trainer_keyboard.trainer_keyboard {
     position: relative;
     inset: auto;
-    height: 120px;
+    height: 150px;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-panel);
     background: var(--score-background);

@@ -20,7 +20,7 @@ class Layout extends Widget
           link rel: "stylesheet", href: "/static/main.css?#{buster}"
 
         -- link rel: "stylesheet", href: "https://fonts.googleapis.com/css?family=Raleway"
-        link rel: "icon", sizes: "144x144", href: "/static/img/icon-144.png"
+        link rel: "icon", type: "image/svg+xml", sizes: "any", href: "/static/img/napland-mark.svg"
         link rel: "manifest", href: @build_url "/static/manifest.json", scheme: config.default_scheme
 
         meta name: "viewport", content: "width=device-width, initial-scale=1"

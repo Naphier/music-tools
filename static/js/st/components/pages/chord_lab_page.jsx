@@ -110,7 +110,7 @@ export default class ChordLabPage extends React.Component {
     const activeSuggestion = suggestions.find(item => item.name === this.state.selectedSuggestion) || suggestions[0]
     const chooseVoicing = frets => this.setState({frets: [...frets], instrument: "guitar"})
     return <main className={`${ui.tool_page} ${styles.page}`}>
-      <div className={styles.page_heading}><h1>Chord Lab</h1>
+      <div className={styles.page_heading}><h1 className="visually_hidden">Chord Lab</h1>
         <div className={styles.heading_actions}><Link to="/chord-reference" className={styles.reset + " button"} aria-label="Find chords" title="Find chords"><ActionIcon name="search" /></Link>
         {instrument === "guitar" && <button type="button" className={styles.reset} aria-label="Reset fretboard" title="Reset fretboard"
           onClick={() => this.setState({frets: Array(6).fill(null), selectedMatch: ""})}>

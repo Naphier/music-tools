@@ -300,7 +300,7 @@ export default class MidiMonitorPage extends React.Component {
     }
 
     return <div className={classNames(pageContainerStyles.page_container, styles.midi_monitor_page)}>
-      <h2>MIDI Monitor</h2>
+      <h1 className="visually_hidden">MIDI Monitor</h1>
       <p>Shows incoming events from every connected MIDI input, regardless of
       which device is selected. Use this to verify your device is sending data
       and to see which port it arrives on.</p>

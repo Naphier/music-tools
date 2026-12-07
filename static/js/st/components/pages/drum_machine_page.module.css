@@ -1,7 +1,5 @@
 .page { --tool-page-width: 1040px; }
 .heading { display: flex; justify-content: space-between; align-items: center; gap: var(--panel-gap); margin-bottom: var(--panel-gap); }
-.heading h1 { margin: 0 0 8px; }
-.heading p { margin: 0; font-size: 13px; font-style: italic; }
 .panel { background: var(--surface); border: 1px solid var(--border-color); border-radius: var(--radius-panel); padding: var(--panel-padding); margin-bottom: var(--panel-gap); min-width: 0; }
 .panel h2 { font-size: 19px; margin: 0 0 var(--panel-gap); }
 .panel p { font-size: 14px; line-height: 1.5; }
@@ -9,7 +7,7 @@
 .controls label { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .controls input[type=number] { width: 64px; }
 .controls input[type=range] { width: 100px; }
-.page input, .page select { padding: var(--control-padding-y) var(--control-padding-x); font: inherit; }
+.page input { padding: var(--control-padding-y) var(--control-padding-x); font: inherit; }
 .iconButton { composes: icon_button from "../ui.module.css"; }
 .play { --control-fill: var(--button-color); --control-color: var(--text-on-accent); --control-border: var(--button-color); }
 .sectionHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -59,7 +57,7 @@
 .patternManager small { display: block; margin-top: 6px; color: var(--body-color); font-size: 12px; }
 .patternTools { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 8px; }
 .patternPicker { display: flex; flex: 1; min-width: 100px; flex-direction: column; gap: 6px; text-align: left; font-size: 13px; }
-.patternPicker select { width: 100%; min-width: 0; box-sizing: border-box; height: 33px; padding: 4px; text-overflow: ellipsis; }
+.patternPicker select { width: 100%; min-width: 0; box-sizing: border-box; height: 33px; text-overflow: ellipsis; }
 .nameDialog { box-sizing: border-box; width: 380px; max-width: calc(100vw - 32px); padding: var(--panel-padding); border: 1px solid var(--border-color); border-radius: var(--radius-panel); }
 .nameDialog::backdrop { background: var(--modal-backdrop); }
 .nameDialog h2 { margin: 0 0 16px; font-size: 20px; }
@@ -74,5 +72,3 @@
 }
 @media (pointer: coarse) { .grid { --step-height: 24px; } }
 @media (max-width: 450px) { .page { padding: 20px 10px; } .panel { padding: 12px; } .presets { grid-template-columns: repeat(2, 1fr); } }
-
-.floatingToggle { margin-top: 8px; }

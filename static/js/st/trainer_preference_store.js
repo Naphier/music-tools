@@ -56,7 +56,6 @@ export default class TrainerPreferenceStore {
     if (!this.user || !this.desired || this.desired === this.lastSaved || this.saving) return
     const document = this.desired
     this.saving = true
-    this.onStatus("Saving settings…")
     let success = false
     try {
       const body = new URLSearchParams({preferences: document, csrf_token: csrfToken()})
@@ -71,7 +70,6 @@ export default class TrainerPreferenceStore {
       }
       this.user.trainerPreferences = {...JSON.parse(document), diagramZoom: this.user.trainerPreferences?.diagramZoom}
       success = true
-      this.onStatus("Settings saved to account")
     } catch (e) {
       this.onStatus("Settings could not sync to your account. Change a setting or reconnect to retry.")
     } finally {

@@ -430,7 +430,7 @@ export default class ChordSheetPage extends React.Component {
         if (!details.contains(event.target)) details.open = false
       })
     }}>
-      <h1>Chord Sheet Maker</h1>
+      <h1 className="visually_hidden">Chord Sheet Maker</h1>
       <div className={styles.workspace}>
         <div className={styles.tabs} role="tablist" aria-label="Chord Sheet Maker">
           {["create", "practice", "info"].map((name, index, tabs) => <button key={name} type="button"

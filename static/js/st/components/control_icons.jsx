@@ -30,7 +30,6 @@ export function IconChordLab() {
 // Reused action glyphs keep stroke, scale and meaning consistent across tools.
 export function ActionIcon({name, size = 20}) {
   const paths = {
-    waveform: <path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/>,
     keyboard: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v8m5-8v8m5-8v8M3 13h18"/></>,
     ear: <path d="M6 9a6 6 0 1 1 12 0c0 5-5 5-5 9a3 3 0 0 1-6 0m2-9a3 3 0 1 1 6 0c0 2-3 3-3 5"/>,
     cards: <><rect x="6" y="6" width="14" height="15" rx="2"/><path d="M16 3H5a2 2 0 0 0-2 2v12m7-6h6m-6 4h6"/></>,

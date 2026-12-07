@@ -31,9 +31,8 @@ export default class ChordReferencePage extends React.Component {
     const results = query.trim() ? searchChords(query) : []
     return <main className={`${ui.tool_page} ${styles.page}`}>
       <div className={styles.page_heading}>
-        <div><h1>Chord Reference</h1>
-          <p className={styles.intro}>Find a chord by symbol, name, mood, or style to see its notes and interval formula.</p>
-        </div>
+        <h1 className="visually_hidden">Chord Reference</h1>
+        <p className={styles.intro}>Find a chord by symbol, name, mood, or style to see its notes and interval formula.</p>
         <div className={styles.diagram_toolbar}><DiagramSize /></div>
       </div>
       <div className={styles.workspace}>
