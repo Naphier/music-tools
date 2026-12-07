@@ -620,7 +620,7 @@ export default class SightReadingPage extends React.Component {
     const staffLabel = currentStaff?.name
 
     const heading = <div className={styles.workspace_header}>
-      <h1>Sight Reading</h1>
+      <h1 className="visually_hidden">Sight Reading</h1>
       <div className={styles.controls}>
         {staffLabel && <span className={styles.staff_name}>{staffLabel === "grand" ? "Grand staff" : staffLabel}</span>}
         <button type="button" className={styles.icon_button} aria-label="Configure trainer" title="Configure trainer"

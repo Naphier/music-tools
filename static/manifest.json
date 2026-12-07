@@ -5,9 +5,9 @@
   "background_color": "#0b0e12",
   "icons": [
     {
-      "src": "/static/img/icon-144.png",
-      "type": "image/png",
-      "sizes": "144x144"
+      "src": "/static/img/napland-mark.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
     }
   ],
   "start_url": "/",

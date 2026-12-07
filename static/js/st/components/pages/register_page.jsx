@@ -38,7 +38,7 @@ export class RegisterPage extends React.Component {
     }
 
     return <div className={`register_page ${pageContainerStyles.page_container}`}>
-      <h2>Register</h2>
+      <h1 className="visually_hidden">Register</h1>
       <p>Create an account to keep track of your progress over time.</p>
 
       <JsonForm authenticate action="/register.json" afterSubmit={this.afterSubmit.bind(this)}>

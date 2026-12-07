@@ -71,7 +71,7 @@ export class GuideContents extends React.PureComponent {
   render() {
     if (this.state.contents) {
       return <div>
-        <section className={classNames(pageContainerStyles.page_container, styles.page_container)} dangerouslySetInnerHTML={{
+        <section data-article-body className={classNames(pageContainerStyles.page_container, styles.page_container)} dangerouslySetInnerHTML={{
           __html: this.state.contents
         }} />
         <section className={classNames(pageContainerStyles.page_container, styles.page_container)}>

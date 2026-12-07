@@ -1,5 +1,5 @@
 .diagram, .instrument {
-    --note-fill: #eef3fb;
+    --note-fill: #b4d2ff;
     --note-ink: #17202e;
     --note-outline: #64748b;
     --open-note-stroke: light-dark(var(--note-outline), var(--note-fill));

@@ -105,7 +105,7 @@ export default function FeedbackPage() {
     finally { setBusy(false) }
   }
   return <main className={styles.page}>
-    <h1>Help shape the site</h1>
+    <h1 className="visually_hidden">Help shape the site</h1>
     <p>Search open issues, upvote a match, or submit feedback.</p>
     <p>Each account gets one vote per issue. The maintainer is notified at {threshold} combined votes.</p>
     <p>Votes post your site username publicly on GitHub.</p>

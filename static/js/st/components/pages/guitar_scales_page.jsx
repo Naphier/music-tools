@@ -5,10 +5,15 @@ import {guitarScale, ROOTS, SCALE_TYPES} from "st/guitar_scales"
 import {scalesState, readToolState, persistToolPage} from "st/tool_preferences"
 import GuitarFretboard from "st/components/guitar_fretboard"
 import PianoVisual from "st/components/piano_visual"
+import SearchSelect from "st/components/search_select"
 import Toast from "st/components/toast"
 import styles from "./guitar_scales_page.module.css"
 
 const displayNote = note => note.replaceAll("#", "♯").replaceAll("b", "♭")
+const SCALE_OPTIONS = Object.keys(SCALE_TYPES).map(value => ({
+  value, name: value === "Melodic minor" ? "Melodic minor (ascending / jazz)" : value,
+}))
+
 export default class GuitarScalesPage extends React.Component {
   state = readToolState("scales", scalesState)
   componentDidMount() { setTitle("Scales") }
@@ -17,7 +22,7 @@ export default class GuitarScalesPage extends React.Component {
     const {root, type, instrument, labels} = this.state
     const {notes} = guitarScale(root, type, 12)
     return <main className={`${ui.tool_page} ${styles.page}`}>
-      <h1>Scales</h1>
+      <h1 className="visually_hidden">Scales</h1>
       <div className={styles.controls}>
         <label>Instrument<select value={instrument} onChange={event => this.setState({instrument: event.target.value})}>
           <option value="guitar">Guitar</option><option value="piano">Piano</option>
@@ -25,9 +30,11 @@ export default class GuitarScalesPage extends React.Component {
         <label>Root<select value={root} onChange={event => this.setState({root: event.target.value})}>
           {ROOTS.map(note => <option key={note} value={note}>{displayNote(note)}</option>)}
         </select></label>
-        <label>Scale<select value={type} onChange={event => this.setState({type: event.target.value})}>
-          {Object.keys(SCALE_TYPES).map(name => <option key={name} value={name}>{name === "Melodic minor" ? "Melodic minor (ascending / jazz)" : name}</option>)}
-        </select></label>
+        <div className={styles.scale_picker}>
+          <label id="scale-type-label" htmlFor="scale-type">Scale</label>
+          <SearchSelect id="scale-type" value={type} options={SCALE_OPTIONS}
+            onChange={type => this.setState({type})} placeholder="Search scales…" />
+        </div>
         <label>Labels<select value={labels} onChange={event => this.setState({labels: event.target.value})}>
           <option value="notes">Notes</option><option value="degrees">Intervals</option><option value="both">Notes and intervals</option>
         </select></label>

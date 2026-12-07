@@ -6,10 +6,12 @@
   gap: var(--panel-gap);
 }
 
-.controls label {
+.controls label, .scale_picker {
   display: grid;
   gap: 4px;
 }
+
+.scale_picker { width: min(100%, 260px); }
 
 .controls select {
   min-height: var(--control-height);

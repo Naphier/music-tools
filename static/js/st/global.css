@@ -2,9 +2,9 @@
 
     --upper-layer-z-index: 10;
 
-    --keyboard-height: 225px;
-    --keyboard-height-short: 150px;
-    --keyboard-height-very-short: 112.5px;
+    --keyboard-height: 281.25px;
+    --keyboard-height-short: 187.5px;
+    --keyboard-height-very-short: 140.625px;
 
     --button-color: #2c5dff;
     --text-on-accent: #fff;
@@ -175,7 +175,7 @@ input, select, textarea {
 :focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 
 /* Shared compact form controls; leave musical surfaces and range inputs alone. */
-select, textarea, input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="email"], [type="password"]) {
+textarea, :where(input:is(:not([type]), [type="text"], [type="search"], [type="number"], [type="email"], [type="password"])) {
     box-sizing: border-box;
     min-height: var(--control-height);
     padding: var(--control-padding-y) var(--control-padding-x);
@@ -183,6 +183,37 @@ select, textarea, input:is(:not([type]), [type="text"], [type="search"], [type="
     line-height: 1.25;
     border: 1px solid var(--control-border-color);
     border-radius: var(--radius-control);
+}
+
+/* Match the native selects and the searchable scale picker. */
+select, .select_field {
+    box-sizing: border-box;
+    appearance: none;
+    min-height: var(--control-height);
+    padding-block: var(--control-padding-y);
+    padding-inline: var(--control-padding-x) 30px;
+    border: 0;
+    border-radius: var(--radius-control);
+    color: var(--body-color);
+    background: var(--control-background) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23808b9b' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center / 12px no-repeat;
+    font: inherit;
+    line-height: 1.25;
+}
+select:not(:disabled) { cursor: pointer; }
+select:disabled { opacity: .58; }
+select:not(:disabled):hover, .select_field:hover { background-color: var(--surface-muted); }
+@media (forced-colors: active) {
+    select:not([multiple]) { appearance: auto; background-image: none; }
+    select, .select_field { border: 1px solid ButtonText; }
+}
+.visually_hidden, [data-article-body] > h1:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .admin_header {

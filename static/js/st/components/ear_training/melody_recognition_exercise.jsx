@@ -383,7 +383,7 @@ export default class MelodyRecognitionExercise extends React.Component {
     return <div className={styles.melody_recognition_exercise}>
       <div className={parentStyles.exercise_header}>
         {this.props.toggleSidebarButton}
-        <h1 className={parentStyles.exercise_label}>Interval Recognition</h1>
+        <h1 className="visually_hidden">Interval Recognition</h1>
       </div>
 
       {this.state.loading ?
