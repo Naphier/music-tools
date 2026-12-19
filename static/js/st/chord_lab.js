@@ -27,7 +27,8 @@ const CHORDS = CHORD_ROOTS.flatMap((root, rootPitch) =>
       pitch += step
       return pitchClass(pitch)
     })]
-    return {name: root + (CHORD_SUFFIXES[shape] ?? shape), rootPitch, classes}
+    return {name: root + (CHORD_SUFFIXES[shape] ?? shape), rootPitch, classes,
+      quartal: shape === "Q" || shape === "Qb4"}
   }))
 
 export function guitarVoicing(frets) {
@@ -46,7 +47,8 @@ export function identifyChordMatches(pitches) {
   return CHORDS.flatMap(chord => {
     const match = matchesChordTones(classes, chord.classes, chord.rootPitch)
     return match ? [{...chord, ...match}] : []
-  }).sort((a, b) => Number(a.omittedFifth) - Number(b.omittedFifth) || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
+  }).sort((a, b) => Number(a.omittedFifth) - Number(b.omittedFifth) ||
+    Number(a.quartal) - Number(b.quartal) || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
     .map(({name, rootPitch, omittedFifth}) => {
       const symbol = name.replaceAll("#", "♯").replaceAll("b", "♭")
       return {name: rootPitch === bass ? symbol : `${symbol}/${chordNote(bass)}`, omittedFifth}
@@ -66,7 +68,8 @@ export function suggestChords(pitches, limit = 5) {
     return {...chord, missing, extra, distance: missing.length + extra.length,
       overlap: chord.classes.length - missing.length}
   }).filter(chord => chord.distance > 0 && chord.distance <= 2 && chord.overlap >= 2)
-    .sort((a, b) => a.distance - b.distance || b.overlap - a.overlap || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
+    .sort((a, b) => a.distance - b.distance || b.overlap - a.overlap ||
+      Number(a.quartal) - Number(b.quartal) || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
     .slice(0, limit).map(chord => ({name: chord.name.replaceAll("#", "♯").replaceAll("b", "♭"),
       missing: chord.missing.map(chordNote), extra: chord.extra.map(chordNote)}))
 }

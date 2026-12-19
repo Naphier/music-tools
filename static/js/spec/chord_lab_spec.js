@@ -2,6 +2,14 @@ import PianoVisual from "st/components/piano_visual"
 import ChordLabPage from "st/components/pages/chord_lab_page"
 import {guitarVoicing, identifyChords} from "st/chord_lab"
 
+describe("Quartal chord matches", () => {
+  it("lists the conventional inversion first and retains the altered quartal analysis", () => {
+    const matches = identifyChords(guitarVoicing([null, 4, 3, 3, 2, 1]))
+    expect(matches[0]).toBe("B♭m/D♭")
+    expect(matches).toContain("D♭Q♭4")
+  })
+})
+
 describe("Chord Lab", () => {
   it("identifies piano inversions independently of selection order and octave doubling", () => {
     expect(identifyChords([67, 60, 64, 72])).toEqual(["C"])

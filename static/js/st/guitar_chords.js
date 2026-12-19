@@ -33,6 +33,8 @@ const COMMON = [
   [[null, 3, 2, 3, 3, null], [null, 2, 1, 3, 3, null]],
   [[null, 3, 2, 4, 3, null], [null, 2, 1, 4, 3, null]],
   [[null, 3, 1, 3, 3, null], [null, 2, 1, 3, 4, null]],
+  [[5, null, 5, 6, 5, null], [1, null, 2, 4, 3, null]], // A7
+  [[null, 5, null, 5, 6, 5], [null, 2, null, 1, 3, 1]], // Dm7
 
   [[null, 3, 2, 0, 1, 0], [null, 3, 2, null, 1, null]],
   [[3, 2, 0, 0, 0, 3], [2, 1, null, null, null, 3]],
@@ -45,6 +47,8 @@ const COMMON = [
 ]
 // Moveable E- and A-string forms with explicit barre fingering.
 const MOVEABLE = [
+  [[0, null, 0, 1, 0, null], [1, null, 2, 4, 3, null]],
+  [[null, 0, null, 0, 1, 0], [null, 2, null, 1, 3, 1]],
   [[0, null, 0, 1, null, null], [1, null, 1, 2, null, null]],
   [[0, null, 1, 1, null, null], [1, null, 2, 3, null, null]],
   [[0, null, 0, 0, null, null], [1, null, 1, 1, null, null]],
@@ -85,9 +89,9 @@ export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
   // Familiar open shapes are offered before moveable and generated forms.
   const familiar = candidates.length
   for (const [shape, fingers] of MOVEABLE) {
-    for (let shift = 0; shift <= 10; shift++) {
+    const lastShift = 12 - Math.max(...shape)
+    for (let shift = 0; shift <= lastShift; shift++) {
       const frets = shape.map(fret => fret === null ? null : fret + shift)
-      if (Math.max(...frets) > 12) continue
       add(frets, shift ? fingers : assignFingers(frets), shift ? "Moveable" : "Common")
     }
   }

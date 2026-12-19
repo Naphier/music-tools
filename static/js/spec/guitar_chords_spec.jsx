@@ -23,6 +23,15 @@ describe("Guitar chord diagrams and voicings", () => {
     }
   })
 
+  it("offers the common A7 and Dm7 jazz grips in the default results", () => {
+    for (const [symbol, frets] of [["A7", [5, null, 5, 6, 5, null]], ["Dm7", [null, 5, null, 5, 6, 5]]]) {
+      const voicing = guitarChordVoicings(searchChords(symbol)[0].notes)
+        .find(shape => shape.frets.join(",") === frets.join(","))
+      expect(voicing?.category).withContext(symbol).toBe("Common")
+      expect(voicing?.omittedFifth).withContext(symbol).toBeFalse()
+    }
+  })
+
   it("keeps defining tones, permits only flagged natural-fifth omissions, and retains root bass", () => {
     const chords = ["major", "minor", "seventh", "suspended", "diminished", "augmented", "quartal", "ninth"].flatMap(searchChords)
     for (const chord of chords) {
