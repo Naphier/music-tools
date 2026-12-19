@@ -6,8 +6,8 @@ export const PIANO_PITCHES = Array.from({length: 25}, (_, index) => 48 + index)
 const accidental = pitch => [1, 3, 6, 8, 10].includes(pitch % 12)
 export default function PianoVisual({tones, labels = "notes", onToggle, selected = [], noteLabels}) {
   let whites = 0
-  return <div className={styles.scroll} tabIndex="0" role="group" aria-label="Two-octave piano, C3 to C5">
-    <div className={styles.keyboard}>
+  return <div className={styles.surface}>
+    <div className={styles.keyboard} role="group" aria-label="Two-octave piano, C3 to C5">
       {PIANO_PITCHES.map(pitch => {
         const black = accidental(pitch)
         const position = black ? whites - .32 : whites++

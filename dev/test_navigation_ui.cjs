@@ -11,6 +11,19 @@ const out = path.join(root, 'dev/out/navigation-review')
 const user = {id: 1, username: 'sean', displayName: 'Sean'}
 const errors = []
 
+async function assertKeyboardFits(keyboard, keySelector, count) {
+  const keys = keyboard.locator(keySelector)
+  assert.equal(await keys.count(), count, 'all pitches are rendered')
+  const [scrollWidth, clientWidth] = await keyboard.evaluate(element => [element.scrollWidth, element.clientWidth])
+  assert.equal(scrollWidth, clientWidth, 'keyboard fits without horizontal scrolling')
+  const bounds = await keyboard.boundingBox()
+  for (const key of await keys.all()) {
+    const box = await key.boundingBox()
+    assert.ok(box.width > 0 && box.x >= bounds.x - 0.1 && box.x + box.width <= bounds.x + bounds.width + 0.1,
+      'each key is fully inside the keyboard')
+  }
+}
+
 async function main() {
   fs.mkdirSync(out, {recursive: true})
   const {buildAssets} = await import('./build_assets.mjs')
@@ -98,6 +111,15 @@ async function main() {
       await header.getByRole('button', {name: 'Open navigation', exact: true}).waitFor()
       const toolRail = header.getByRole('complementary', {name: 'Tools and settings'})
       assert.equal((await toolRail.boundingBox()).width, 52)
+      await page.reload()
+      await header.getByRole('button', {name: 'Open navigation', exact: true}).waitFor()
+      assert.equal((await toolRail.boundingBox()).width, 52)
+      await header.getByRole('button', {name: 'Open navigation', exact: true}).click()
+      await page.reload()
+      const closeNavigation = header.getByRole('button', {name: 'Close navigation', exact: true}).first()
+      await closeNavigation.waitFor()
+      assert.ok((await toolRail.boundingBox()).width > 52)
+      await closeNavigation.click()
       const scalesLink = toolRail.getByRole('link', {name: 'Scales', exact: true})
       assert.equal(await scalesLink.textContent(), '')
       assert.equal(await scalesLink.getAttribute('title'), 'Scales')
@@ -142,6 +164,7 @@ async function main() {
       assert.equal(await scalePicker.inputValue(), 'Dorian')
       await page.locator('main select').first().selectOption('piano')
       const piano = page.getByRole('group', {name: /Two-octave piano/})
+      await assertKeyboardFits(piano, '[role="img"]', 25)
       assert.equal((await piano.getByRole('img').nth(0).boundingBox()).height, 312.5)
       assert.equal((await piano.getByRole('img').nth(1).boundingBox()).height, 195.3125)
       if (signedIn) {
@@ -174,7 +197,14 @@ async function main() {
     await studioPage.getByRole('heading', {name: 'Settings', exact: true}).waitFor({state: 'detached'})
     await session.locator('[class*="grand_staff"]').waitFor()
     assert.equal(await session.locator('[class*="cleff"]').count(), 2)
+    await studioPage.getByRole('banner').getByRole('button', {name: 'Close navigation', exact: true}).first().click()
+    await assertKeyboardFits(session.locator('.keyboard'), '[data-note]', 49)
     await studioPage.screenshot({path: path.join(out, 'royal-blue-grand.png')})
+    await studioPage.setViewportSize({width: 390, height: 844})
+    await assertKeyboardFits(session.locator('.keyboard'), '[data-note]', 49)
+    await session.locator('.keyboard').scrollIntoViewIfNeeded()
+    await studioPage.screenshot({path: path.join(out, 'grand-mobile-keyboard.png')})
+    await studioPage.setViewportSize({width: 1280, height: 850})
     await studioPage.goto(base + '/chord-lab?frets=x,3,2,0,1,0&chord=C')
     const fretboard = studioPage.getByRole('region', {name: 'Fretboard', exact: true})
     const matches = studioPage.getByRole('region', {name: 'Chord Matches'})
