@@ -325,7 +325,7 @@ export default class MelodyPlaybackExercise extends React.Component {
     return <div className={styles.melody_playback_exercise}>
       <div className={parentStyles.exercise_header}>
         {this.props.toggleSidebarButton}
-        <h1 className={parentStyles.exercise_label}>Melody Playback</h1>
+        <h1 className="visually_hidden">Melody Playback</h1>
       </div>
       {page}
       {this.renderKeyboard()}

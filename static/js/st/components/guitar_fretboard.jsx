@@ -11,7 +11,7 @@ export default function GuitarFretboard({frets = Array(6).fill(null), onChange, 
   const Cell = onChange ? "button" : "div"
   return <section aria-label="Guitar fretboard" className={styles.instrument}>
     <div className={styles.toolbar}>
-      {!quiet && <span className={styles.fretboard_hint}>Standard tuning · E A D G B E · {onChange ? "Tap a fret to place a note; tap it again to mute the string. ○ open · × muted." : "Highlighted notes belong to the scale; an outlined dot marks the root."}</span>}
+      {!quiet && <span className={styles.fretboard_hint}>Standard tuning · E A D G B E · {onChange ? "Tap a fret to place a note; tap it again to mute the string. ○ open · × muted." : "Outlined blue dots mark the tonic."}</span>}
       {onReset && <button type="button" className={styles.reset} aria-label="Reset fretboard" title="Reset fretboard" onClick={onReset}>
         <IconReset width={20} />
       </button>}

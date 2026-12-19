@@ -38,7 +38,7 @@ export class LoginPage extends React.Component {
     }
 
     return <div className={`login_page ${pageContainerStyles.page_container}`}>
-      <h2>Log in</h2>
+      <h1 className="visually_hidden">Log in</h1>
       <JsonForm authenticate action="/login.json" afterSubmit={this.afterSubmit.bind(this)}>
         {this.state.errorMessage ? <div className={formStyles.form_error}>{this.state.errorMessage}</div> : null}
 

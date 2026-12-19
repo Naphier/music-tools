@@ -4,7 +4,7 @@
   width: 100%;
   max-width: var(--tool-page-width, 1200px);
   margin: 0 auto;
-  padding: 24px clamp(12px, 3vw, 24px) 64px;
+  padding: 20px clamp(12px, 3vw, 28px) 56px;
 }
 .icon_button.icon_button {
   box-sizing: border-box;
@@ -24,18 +24,27 @@
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: stretch;
-  gap: var(--tab-gap, 0);
+  gap: var(--tab-gap, var(--control-gap));
   padding: 0;
   list-style: none;
   border-bottom: 1px solid var(--border-color);
 }
 .tab_list > button, .tab_list > li > button {
-  padding: 4px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px 4px 0 0;
-  background: var(--surface-muted);
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  background: transparent;
   color: var(--body-color);
   box-shadow: none;
   cursor: pointer;
-  &[aria-selected="true"] { background: var(--surface); border-bottom: 3px solid var(--button-color); }
+  &[aria-selected="true"] { color: var(--accent-text); border-bottom-color: var(--button-color); }
+}
+
+.panel {
+  min-width: 0;
+  padding: var(--panel-padding);
+  background: var(--surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
 }

@@ -1,7 +1,6 @@
 import * as React from "react"
 import * as types from "prop-types"
 import classNames from "classnames"
-import {IconDownArrow} from "st/components/icons"
 import styles from "./select.module.css"
 
 export default class Select extends React.Component {
@@ -35,24 +34,9 @@ export default class Select extends React.Component {
   render() {
     let current = this.currentOption()
 
-    return <div className={classNames(styles.select_component, this.props.className, {
-      [styles.focused]: this.state.focused
-    })}>
-      <div className={styles.selected_option}>
-        <span className={styles.selected_option_name}>{current.name}</span>
-        <IconDownArrow width={12} />
-      </div>
-      <select
-        value={current.value}
-        name={this.props.name}
-        onFocus={e => this.setState({ focused: true })}
-        onBlur={e => this.setState({ focused: false })}
-        onChange={e => this.onChange(e)}>
-      {
-        this.props.options.map((o, idx) => {
-          return <option key={idx} value={o.value}>{o.name}</option>
-        })
-      }
+    return <div className={classNames(styles.select_component, this.props.className)}>
+      <select value={current.value} name={this.props.name} onChange={e => this.onChange(e)}>
+        {this.props.options.map(option => <option key={option.value} value={option.value}>{option.name}</option>)}
       </select>
     </div>
   }

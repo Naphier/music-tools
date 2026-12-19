@@ -1,12 +1,12 @@
 .page_container {
     background: var(--surface);
-    margin: 60px auto;
+    margin: 28px auto;
     box-sizing: border-box;
     width: min(680px, calc(100% - 40px));
     border: 1px solid var(--border-color);
-    border-radius: 16px;
+    border-radius: var(--radius-panel);
     box-shadow: 0 8px 32px rgb(0 0 0 / 4%);
-    padding: 40px;
+    padding: var(--panel-padding);
 
     @media (max-width: 640px) {
         margin: 24px auto;

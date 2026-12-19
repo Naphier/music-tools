@@ -14,18 +14,6 @@
         @media (max-width: 900px) {
             padding-bottom: 0;
         }
-
-        > .exercise_label {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            font-size: 1.5em;
-            margin: 0;
-
-            @media (max-width: 900px) {
-                font-size: 1.2em;
-            }
-        }
     }
 
     .warning {

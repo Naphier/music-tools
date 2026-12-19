@@ -79,17 +79,14 @@ test("sidebar login also preserves the current tool, query and fragment", () => 
   assert.match(html, /href="\/register\?return_to=%2Fchord-lab%3Froot%3DC%23voicings"/)
 })
 
-test("sidebar footer uses labeled tooltip icons without visible Feedback/Stats text", () => {
+test("sidebar lists Stats, Guide, Feedback, and Theme in order", () => {
   const app = fixture()
   for (const signedIn of [false, true]) {
     const html = app.render("/feedback", "header", signedIn)
-    for (const label of signedIn ? ["Guide", "Feedback", "Stats"] : ["Guide", "Feedback"]) {
-      const anchor = html.match(new RegExp(`<a[^>]*aria-label="${label}"[^>]*>([\\s\\S]*?)</a>`))
-      assert.ok(anchor, label)
-      assert.match(anchor[0], new RegExp(`title="${label}"`))
-      assert.match(anchor[1], /<svg[^>]*aria-hidden="true"/)
-      assert.equal(anchor[1].replace(/<[^>]*>/g, "").trim(), "")
-    }
-    assert.doesNotMatch(html, />Feedback<|>Stats</)
+    const section = html.match(/<section[^>]*aria-label="Site links and appearance"[^>]*>([\s\S]*?)<\/section>/)[1]
+    const labels = Array.from(section.matchAll(/<a[^>]*aria-label="([^"]+)"[^>]*>/g), match => match[1])
+    assert.deepEqual(labels, ["Stats", "Guide", "Feedback"])
+    for (const label of labels) assert.match(section, new RegExp(`title="${label}"`))
+    assert.ok(section.indexOf("Choose theme") > section.indexOf('aria-label="Feedback"'))
   }
 })

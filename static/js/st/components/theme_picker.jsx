@@ -1,4 +1,5 @@
 import * as React from "react"
+import classNames from "classnames"
 import {readTheme, setTheme, THEMES, THEME_KEY} from "st/theme"
 import styles from "./theme_picker.module.css"
 
@@ -14,7 +15,7 @@ function ThemeIcon({theme}) {
   </svg>
 }
 
-export default function ThemePicker({inline = false}) {
+export default function ThemePicker({inline = false, className, showLabel = false}) {
   const [theme, updateTheme] = React.useState(readTheme)
   React.useEffect(() => {
     const sync = event => {
@@ -29,9 +30,18 @@ export default function ThemePicker({inline = false}) {
       <ThemeIcon theme={value} />{value[0].toUpperCase() + value.slice(1)}
     </button>)}
   </div>
-  return <details className={styles.picker}>
-    <summary title={`Theme: ${theme}`} aria-label={`Choose theme (current: ${theme})`}>
-      <ThemeIcon theme={theme} />
+  return <details className={classNames(styles.picker, {[styles.labeled]: showLabel})}
+    onToggle={event => {
+      if (event.currentTarget.open) event.currentTarget.lastElementChild.scrollIntoView({block: "nearest"})
+    }}
+    onKeyDown={event => {
+      if (event.key !== "Escape" || !event.currentTarget.open) return
+      event.stopPropagation()
+      event.currentTarget.open = false
+      event.currentTarget.querySelector("summary").focus()
+    }}>
+    <summary className={className} title={`Theme: ${theme}`} aria-label={`Choose theme (current: ${theme})`}>
+      <ThemeIcon theme={theme} />{showLabel && <span>Theme</span>}
     </summary>
     <div className={styles.options} role="group" aria-label="Color theme">
       {THEMES.map(value => <button key={value} type="button"

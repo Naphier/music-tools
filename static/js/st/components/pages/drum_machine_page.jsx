@@ -17,7 +17,6 @@ function isDrumVolume(value) {
   return Number.isFinite(value) && value >= 0 && value <= MAX_DRUM_VOLUME
 }
 
-const TAGLINES = ["Find you groove", "Groovy", "Tss tss tssss", "Boom chucka", "Bum dum..."]
 
 class PatternNameDialog extends React.Component {
   dialog = React.createRef()
@@ -78,7 +77,6 @@ export default class DrumMachinePage extends React.Component {
       // Keep the legacy session value or default if the preference is unavailable.
     }
     this.state = {pattern, tempoInput: String(pattern.bpm), saved, selectedName, name, dialogAction: null, dialogName: "", dialogError: "", muted, volume, playing: false, starting: false, currentStep: -1, message}
-    this.tagline = TAGLINES[Math.floor(Math.random() * TAGLINES.length)]
     this.audio = new DrumAudio(currentStep => this.setState({currentStep}))
   }
 
@@ -128,7 +126,7 @@ export default class DrumMachinePage extends React.Component {
   renderFloatingToggle() {
     if (!window.documentPictureInPicture) return null
     const {floating} = this.state
-    return <button ref={this.floatingToggle} className={styles.floatingToggle} type="button" onClick={floating ?
+    return <button ref={this.floatingToggle} type="button" onClick={floating ?
       () => this.floatingWindow?.close() : this.openFloatingWindow}>
       {floating ? "Return to tab" : "Open floating window"}
     </button>
@@ -288,7 +286,8 @@ export default class DrumMachinePage extends React.Component {
         onChange={dialogName => this.setState({dialogName, dialogError: ""})} onSubmit={() => this.submitPatternName()}
         onCancel={() => this.setState({dialogAction: null, dialogError: ""})} />}
       <header className={styles.heading}>
-        <div><h1>Drum Machine</h1><p>{this.tagline}</p>{this.renderFloatingToggle()}</div>
+        <h1 className="visually_hidden">Drum Machine</h1>
+        {this.renderFloatingToggle()}
         <section className={styles.patternManager} aria-label="Saved patterns">
           <div className={styles.patternTools}>
             <label className={styles.patternPicker}>Your patterns
@@ -372,7 +371,7 @@ export default class DrumMachinePage extends React.Component {
     if (!this.state.floating || !this.floatingWindow) return editor
     return <>
       <main className={`${ui.tool_page} ${styles.page}`}>
-        <h1>Drum Machine</h1>
+        <h1 className="visually_hidden">Drum Machine</h1>
         <p>The editor is open in a floating window.</p>
         <button type="button" onClick={() => this.floatingWindow?.close()}>Return editor to tab</button>
       </main>

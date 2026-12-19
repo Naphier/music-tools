@@ -5,20 +5,21 @@ class AdminHome extends require "widgets.page"
   @needs: {"users", "songs", "counts"}
 
   inner_content: =>
-    h1 "Home"
-    @render_users!
-    @render_songs!
-    @render_counts!
+    h1 "Administration"
+    div class: "admin_grid", ->
+      section class: "admin_panel", -> @render_users!
+      section class: "admin_panel", -> @render_songs!
+      section class: "admin_panel admin_full_row", -> @render_counts!
 
   render_users: =>
-    h2 "Users"
+    h2 "Recent users"
     element "table", ->
       thead ->
         tr ->
-          td "id"
-          td "username"
-          td "email"
-          td "created_at"
+          th scope: "col", "id"
+          th scope: "col", "username"
+          th scope: "col", "email"
+          th scope: "col", "created_at"
 
       for user in *@users
         tr ->
@@ -30,13 +31,13 @@ class AdminHome extends require "widgets.page"
           td user.created_at
 
   render_songs: =>
-    h2 "Songs"
+    h2 "Recent songs"
     element "table", ->
       thead ->
         tr ->
-          td "id"
-          td "title"
-          td "created_at"
+          th scope: "col", "id"
+          th scope: "col", "title"
+          th scope: "col", "created_at"
 
       for song in *@songs
         tr ->
@@ -49,9 +50,9 @@ class AdminHome extends require "widgets.page"
     element "table", ->
       thead ->
         tr ->
-          td "day"
-          td "type"
-          td "count"
+          th scope: "col", "day"
+          th scope: "col", "type"
+          th scope: "col", "count"
 
       for tuple in *@counts
         tr ->

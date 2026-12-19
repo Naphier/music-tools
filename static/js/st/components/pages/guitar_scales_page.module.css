@@ -3,13 +3,15 @@
 .controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--panel-gap);
 }
 
-.controls label {
+.controls label, .scale_picker {
   display: grid;
   gap: 4px;
 }
+
+.scale_picker { width: min(100%, 260px); }
 
 .controls select {
   min-height: var(--control-height);
@@ -18,3 +20,8 @@
 
 
 .hint { color: var(--text-muted); font-size: 13px; }
+
+.controls, .instrument_panel { composes: panel from "../ui.module.css"; }
+.instrument_panel { margin-top: var(--panel-gap); }
+.instrument_panel h2 { margin: 0 0 var(--control-gap); font-size: 1.25rem; }
+.instrument_panel p { margin: var(--control-gap) 0 0; color: var(--text-muted); }
