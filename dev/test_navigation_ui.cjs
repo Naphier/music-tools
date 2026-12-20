@@ -191,6 +191,8 @@ async function main() {
     const minorInversion = matches.getByRole('tab', {name: /^B♭m\/D♭/})
     await minorInversion.waitFor()
     assert.equal(await minorInversion.getAttribute('aria-selected'), 'true')
+    assert.match(await minorInversion.textContent(), /B♭ · D♭ · F/)
+    await matches.getByText('1 · ♭3 · 5', {exact: true}).waitFor()
     assert.equal(await matches.getByRole('tab', {name: /Q♭4/}).count(), 0)
     await studioPage.screenshot({path: path.join(out, 'chord-lab-standard-inversion.png')})
 

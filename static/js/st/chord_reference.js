@@ -139,7 +139,10 @@ export function searchChords(query) {
 }
 
 export function resolveChordVoicing(name) {
-  const [symbol, bass] = name.split(/\/(?=[A-G][#b♯♭]?$)/)
+  const slash = name.lastIndexOf("/")
+  const ending = name.slice(slash + 1)
+  const bass = slash >= 0 && noteClass(ending) !== null ? ending : undefined
+  const symbol = bass ? name.slice(0, slash) : name
   // Older sheets can contain these symbols. Resolve their equivalent pitch sets
   // and keep the original bass, including any explicitly written inversion.
   const legacy = symbol.match(/^([A-G][#b♯♭]?)Q(b4|♭4)?$/)
