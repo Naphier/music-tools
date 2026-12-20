@@ -24,6 +24,7 @@ export default function ChordVoicings({notes, bassNote, name, onChoose, linkToLa
               to={`/chord-lab?frets=${shape.frets.map(fret => fret ?? "x").join(",")}&chord=${encodeURIComponent(name)}`}><IconChordLab /></Link>}
             <VoicingTransfer name={name} frets={shape.frets} />
           </>} />
+          {shape.drop && <small>Drop {shape.drop}</small>}
           {shape.omittedFifth && <small>no 5</small>}
         </div>)}
       </div></section>

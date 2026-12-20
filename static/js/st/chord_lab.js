@@ -6,7 +6,7 @@ const GUITAR_STRINGS = [...STANDARD_TUNING].reverse()
 export const CHORD_ROOTS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 const CHORD_SUFFIXES = {M: "", M6: "6"}
 export const CHORD_SHAPES = {
-  ...Chord.SHAPES,
+  ...Object.fromEntries(Object.entries(Chord.SHAPES).filter(([shape]) => shape !== "Q" && shape !== "Qb4")),
   sus2: [2, 5],
   sus4: [5, 2],
   add9: [4, 3, 7],
@@ -27,8 +27,7 @@ const CHORDS = CHORD_ROOTS.flatMap((root, rootPitch) =>
       pitch += step
       return pitchClass(pitch)
     })]
-    return {name: root + (CHORD_SUFFIXES[shape] ?? shape), rootPitch, classes,
-      quartal: shape === "Q" || shape === "Qb4"}
+    return {name: root + (CHORD_SUFFIXES[shape] ?? shape), rootPitch, classes}
   }))
 
 export function guitarVoicing(frets) {
@@ -47,8 +46,7 @@ export function identifyChordMatches(pitches) {
   return CHORDS.flatMap(chord => {
     const match = matchesChordTones(classes, chord.classes, chord.rootPitch)
     return match ? [{...chord, ...match}] : []
-  }).sort((a, b) => Number(a.omittedFifth) - Number(b.omittedFifth) ||
-    Number(a.quartal) - Number(b.quartal) || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
+  }).sort((a, b) => Number(a.omittedFifth) - Number(b.omittedFifth) || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
     .map(({name, rootPitch, omittedFifth}) => {
       const symbol = name.replaceAll("#", "♯").replaceAll("b", "♭")
       return {name: rootPitch === bass ? symbol : `${symbol}/${chordNote(bass)}`, omittedFifth}
@@ -68,8 +66,7 @@ export function suggestChords(pitches, limit = 5) {
     return {...chord, missing, extra, distance: missing.length + extra.length,
       overlap: chord.classes.length - missing.length}
   }).filter(chord => chord.distance > 0 && chord.distance <= 2 && chord.overlap >= 2)
-    .sort((a, b) => a.distance - b.distance || b.overlap - a.overlap ||
-      Number(a.quartal) - Number(b.quartal) || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
+    .sort((a, b) => a.distance - b.distance || b.overlap - a.overlap || Number(b.rootPitch === bass) - Number(a.rootPitch === bass))
     .slice(0, limit).map(chord => ({name: chord.name.replaceAll("#", "♯").replaceAll("b", "♭"),
       missing: chord.missing.map(chordNote), extra: chord.extra.map(chordNote)}))
 }

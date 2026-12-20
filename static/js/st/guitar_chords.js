@@ -33,7 +33,6 @@ const COMMON = [
   [[null, 3, 2, 3, 3, null], [null, 2, 1, 3, 3, null]],
   [[null, 3, 2, 4, 3, null], [null, 2, 1, 4, 3, null]],
   [[null, 3, 1, 3, 3, null], [null, 2, 1, 3, 4, null]],
-  [[5, null, 5, 6, 5, null], [1, null, 2, 4, 3, null]], // A7
   [[null, 5, null, 5, 6, 5], [null, 2, null, 1, 3, 1]], // Dm7
 
   [[null, 3, 2, 0, 1, 0], [null, 3, 2, null, 1, null]],
@@ -47,7 +46,6 @@ const COMMON = [
 ]
 // Moveable E- and A-string forms with explicit barre fingering.
 const MOVEABLE = [
-  [[0, null, 0, 1, 0, null], [1, null, 2, 4, 3, null]],
   [[null, 0, null, 0, 1, 0], [null, 2, null, 1, 3, 1]],
   [[0, null, 0, 1, null, null], [1, null, 1, 2, null, null]],
   [[0, null, 1, 1, null, null], [1, null, 2, 3, null, null]],
@@ -66,6 +64,35 @@ const MOVEABLE = [
   [[null, 0, 2, 0, 1, 0], [null, 1, 3, 1, 2, 1]],
   [[null, 0, 2, 1, 2, 0], [null, 1, 3, 2, 4, 1]],
 ]
+const DOMINANT_SEVENTH_DEGREES = [0, 4, 7, 10]
+// Offsets above the bass, ordered by root, third, fifth, and seventh in the bass.
+const DOMINANT_DROP_OFFSETS = {
+  2: [[0, 7, 10, 16], [0, 6, 8, 15], [0, 5, 9, 15], [0, 6, 9, 14]],
+  3: [[0, 10, 16, 19], [0, 8, 15, 18], [0, 9, 15, 17], [0, 9, 14, 18]],
+}
+const DROP_STRING_SETS = [
+  [3, [0, 2, 3, 4]], [2, [0, 1, 2, 3]],
+  [3, [1, 3, 4, 5]], [2, [1, 2, 3, 4]],
+  [2, [2, 3, 4, 5]],
+]
+
+function dominantDropVoicings(classes, bassClass) {
+  const root = classes[0]
+  const inversion = DOMINANT_SEVENTH_DEGREES.indexOf((bassClass - root + 12) % 12)
+  if (classes.length !== 4 || inversion === -1 ||
+      !DOMINANT_SEVENTH_DEGREES.every(degree => classes.includes((root + degree) % 12))) return []
+  return DROP_STRING_SETS.map(([drop, strings]) => {
+    const openBass = OPEN_PITCHES[strings[0]]
+    const bassPitch = openBass + (bassClass - openBass % 12 + 12) % 12
+    const offsets = DOMINANT_DROP_OFFSETS[drop][inversion]
+    const positions = strings.map((string, index) => bassPitch + offsets[index] - OPEN_PITCHES[string])
+    const octave = Math.min(...positions) < 0 ? 12 : 0
+    const frets = Array(6).fill(null)
+    strings.forEach((string, index) => { frets[string] = positions[index] + octave })
+    return {frets, fingers: assignFingers(frets), drop}
+  })
+}
+
 const cache = new Map()
 export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
   const classes = [...new Set(notes.map(noteClass))]
@@ -75,7 +102,7 @@ export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
   if (cache.has(key)) return cache.get(key).slice(0, limit)
   const candidates = []
   const seen = new Set()
-  const add = (frets, fingers, source = "Less common") => {
+  const add = (frets, fingers, source = "Less common", drop) => {
     const pitches = frets.flatMap((fret, index) => fret === null ? [] : [OPEN_PITCHES[index] + fret])
     const actual = new Set(pitches.map(pitch => pitch % 12))
     const match = matchesChordTones(actual, classes)
@@ -83,8 +110,11 @@ export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
     const signature = frets.join(",")
     if (seen.has(signature)) return
     seen.add(signature)
-    candidates.push({frets, fingers, ...match, category: source === "Common" ? source : frets.every(fret => fret !== 0) ? "Moveable" : source, score: Math.max(...frets.map(f => f ?? 0)) * 2 + frets.filter(f => f === null).length})
+    candidates.push({frets, fingers, ...match, ...(drop ? {drop} : {}),
+      category: source === "Common" ? source : frets.every(fret => fret !== 0) ? "Moveable" : source,
+      score: Math.max(...frets.map(f => f ?? 0)) * 2 + frets.filter(f => f === null).length})
   }
+  dominantDropVoicings(classes, bassClass).forEach(({frets, fingers, drop}) => add(frets, fingers, "Common", drop))
   COMMON.forEach(([frets, fingers]) => add(frets, fingers, "Common"))
   // Familiar open shapes are offered before moveable and generated forms.
   const familiar = candidates.length

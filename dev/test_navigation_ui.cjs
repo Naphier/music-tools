@@ -191,17 +191,22 @@ async function main() {
     const minorInversion = matches.getByRole('tab', {name: /^B♭m\/D♭ /})
     await minorInversion.waitFor()
     assert.equal(await minorInversion.getAttribute('aria-selected'), 'true')
-    await matches.getByRole('tab', {name: /^D♭Q♭4 /}).click()
-    await matches.getByText('Altered quartal', {exact: true}).waitFor()
-    await studioPage.screenshot({path: path.join(out, 'chord-lab-altered-quartal.png')})
+    assert.equal(await matches.getByRole('tab', {name: /Q♭4/}).count(), 0)
+    await studioPage.screenshot({path: path.join(out, 'chord-lab-standard-inversion.png')})
 
     await studioPage.goto(base + '/chord-reference')
     const chordSearch = studioPage.getByLabel('Search chords', {exact: true})
+    await chordSearch.fill('quartal')
+    await studioPage.getByRole('status').filter({hasText: 'No chords matched'}).waitFor()
     for (const [symbol, frets] of [['A7', '5,x,5,6,5,x'], ['Dm7', 'x,5,x,5,6,5']]) {
       await chordSearch.fill(symbol)
       const shape = studioPage.locator(`a[href="/chord-lab?frets=${frets}&chord=${symbol}"]`)
       await shape.waitFor()
       assert.equal(await shape.getAttribute('aria-label'), `Open ${symbol} in Chord Lab`)
+      if (symbol === 'A7') {
+        await studioPage.getByText('Drop 2', {exact: true}).first().waitFor()
+        await studioPage.getByText('Drop 3', {exact: true}).first().waitFor()
+      }
       await shape.scrollIntoViewIfNeeded()
       await studioPage.screenshot({path: path.join(out, `chord-reference-${symbol}.png`)})
     }
