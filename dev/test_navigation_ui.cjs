@@ -188,7 +188,7 @@ async function main() {
     await studioPage.getByRole('dialog', {name: 'Options'}).waitFor()
     await studioPage.keyboard.press('Escape')
     await studioPage.goto(base + '/chord-lab?frets=x,4,3,3,2,1')
-    const minorInversion = matches.getByRole('tab', {name: /^B♭m\/D♭ /})
+    const minorInversion = matches.getByRole('tab', {name: /^B♭m\/D♭/})
     await minorInversion.waitFor()
     assert.equal(await minorInversion.getAttribute('aria-selected'), 'true')
     assert.equal(await matches.getByRole('tab', {name: /Q♭4/}).count(), 0)
