@@ -187,6 +187,31 @@ async function main() {
     await studioPage.getByRole('button', {name: 'Options'}).click()
     await studioPage.getByRole('dialog', {name: 'Options'}).waitFor()
     await studioPage.keyboard.press('Escape')
+    await studioPage.goto(base + '/chord-lab?frets=x,4,3,3,2,1')
+    const minorInversion = matches.getByRole('tab', {name: /^B♭m\/D♭/})
+    await minorInversion.waitFor()
+    assert.equal(await minorInversion.getAttribute('aria-selected'), 'true')
+    assert.match(await minorInversion.textContent(), /B♭ · D♭ · F/)
+    await matches.getByText('1 · ♭3 · 5', {exact: true}).waitFor()
+    assert.equal(await matches.getByRole('tab', {name: /Q♭4/}).count(), 0)
+    await studioPage.screenshot({path: path.join(out, 'chord-lab-standard-inversion.png')})
+
+    await studioPage.goto(base + '/chord-reference')
+    const chordSearch = studioPage.getByLabel('Search chords', {exact: true})
+    await chordSearch.fill('quartal')
+    await studioPage.getByRole('status').filter({hasText: 'No chords matched'}).waitFor()
+    for (const [symbol, frets] of [['A7', '5,x,5,6,5,x'], ['Dm7', 'x,5,x,5,6,5']]) {
+      await chordSearch.fill(symbol)
+      const shape = studioPage.locator(`a[href="/chord-lab?frets=${frets}&chord=${symbol}"]`)
+      await shape.waitFor()
+      assert.equal(await shape.getAttribute('aria-label'), `Open ${symbol} in Chord Lab`)
+      if (symbol === 'A7') {
+        await studioPage.getByText('Drop 2', {exact: true}).first().waitFor()
+        await studioPage.getByText('Drop 3', {exact: true}).first().waitFor()
+      }
+      await shape.scrollIntoViewIfNeeded()
+      await studioPage.screenshot({path: path.join(out, `chord-reference-${symbol}.png`)})
+    }
     await studioPage.goto(base + '/chord-sheet')
     await studioPage.getByRole('heading', {name: 'Chord Sheet Maker'}).waitFor()
     await studioPage.screenshot({path: path.join(out, 'royal-blue-chord-sheet.png')})
