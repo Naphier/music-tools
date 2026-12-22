@@ -1,6 +1,28 @@
 import PianoVisual from "st/components/piano_visual"
 import ChordLabPage from "st/components/pages/chord_lab_page"
 import {guitarVoicing, identifyChords} from "st/chord_lab"
+import {searchChords} from "st/chord_reference"
+import {sheetChordDiagrams} from "st/sheet_chord_diagrams"
+
+describe("Standard chord notation", () => {
+  it("uses conventional chord names in matches and reference search", () => {
+    const matches = identifyChords(guitarVoicing([null, 4, 3, 3, 2, 1]))
+    expect(matches[0]).toBe("B♭m/D♭")
+    expect(matches).not.toContain("D♭Q♭4")
+    expect(searchChords("quartal")).toEqual([])
+    expect(searchChords("D♭Q♭4")).toEqual([])
+  })
+
+  it("keeps legacy chord sheets and explicit slash basses playable", () => {
+    const diagrams = sheetChordDiagrams("[CQ] [D♭Q♭4] [DbQb4/F] [B♭m/D♭]")
+    const bass = [0, 1, 5, 1]
+    diagrams.forEach(({voicing}, index) => {
+      const pitches = guitarVoicing(voicing.frets)
+      expect(Math.min(...pitches) % 12).toBe(bass[index])
+      expect(new Set(pitches.map(pitch => pitch % 12))).toEqual(new Set(index === 0 ? [0, 5, 10] : [1, 5, 10]))
+    })
+  })
+})
 
 describe("Chord Lab", () => {
   it("identifies piano inversions independently of selection order and octave doubling", () => {

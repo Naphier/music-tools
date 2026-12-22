@@ -23,6 +23,7 @@ import ChordMidi from "st/chord_midi"
 import {trigger} from "st/events"
 import {setTitle} from "st/globals"
 import {chordNote, guitarVoicing, identifyChordMatches, suggestChords} from "st/chord_lab"
+import {searchChords} from "st/chord_reference"
 import styles from "./chord_lab_page.module.css"
 
 export default class ChordLabPage extends React.Component {
@@ -106,6 +107,7 @@ export default class ChordLabPage extends React.Component {
     const matches = matchDetails.map(match => match.name)
     const selected = matches.includes(this.state.selectedMatch) ? this.state.selectedMatch : matches[0]
     const tones = chordTones(selected, pitches)
+    const quality = selected && searchChords(selected.split("/")[0])[0]?.quality
     const suggestions = matches.length ? [] : suggestChords(pitches)
     const activeSuggestion = suggestions.find(item => item.name === this.state.selectedSuggestion) || suggestions[0]
     const chooseVoicing = frets => this.setState({frets: [...frets], instrument: "guitar"})
@@ -167,6 +169,7 @@ export default class ChordLabPage extends React.Component {
                 </>}
               </>} />}
             {selected && <dl className={styles.chord_details}>
+              {quality && <div><dt>Quality</dt><dd>{quality}</dd></div>}
               <div><dt>Notes</dt><dd>{tones.map(tone => tone.name).join(" · ")}</dd></div>
               <div><dt>Formula</dt><dd>{tones.map(tone => tone.interval).join(" · ")}</dd></div>
             </dl>}

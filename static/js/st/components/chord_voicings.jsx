@@ -20,9 +20,11 @@ export default function ChordVoicings({notes, bassNote, name, onChoose, linkToLa
         {group.map(shape => <div className={styles.shape} key={shape.frets.join(",")}>
           <ChordDiagram {...shape} name={name} labels={labels} actions={<>
             {onChoose && <DiagramAction label={`Use ${name} voicing`} onClick={() => onChoose(shape.frets)}><IconVoicings /></DiagramAction>}
-            {linkToLab && <Link className={visualStyles.diagram_link} aria-label={`Open ${name} in Chord Lab`} title={`Open ${name} in Chord Lab`} to={`/chord-lab?frets=${shape.frets.map(fret => fret ?? "x").join(",")}`}><IconChordLab /></Link>}
+            {linkToLab && <Link className={visualStyles.diagram_link} aria-label={`Open ${name} in Chord Lab`} title={`Open ${name} in Chord Lab`}
+              to={`/chord-lab?frets=${shape.frets.map(fret => fret ?? "x").join(",")}&chord=${encodeURIComponent(name)}`}><IconChordLab /></Link>}
             <VoicingTransfer name={name} frets={shape.frets} />
           </>} />
+          {shape.drop && <small>Drop {shape.drop}</small>}
           {shape.omittedFifth && <small>no 5</small>}
         </div>)}
       </div></section>
