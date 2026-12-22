@@ -8,6 +8,8 @@ import * as types from "prop-types"
 
 import styles from "./keyboard.module.css"
 
+const BLACK_KEY_RATIO = 0.8
+
 export default class Keyboard extends React.PureComponent {
   static propTypes = {
     lower: types.oneOfType([types.string, types.number]),
@@ -169,6 +171,8 @@ export default class Keyboard extends React.PureComponent {
       throw "lower must be less than upper for keyboard";
     }
 
+    // Reserve half a black key at each end that starts or ends on an accidental.
+    let position = this.isBlack(lower) ? BLACK_KEY_RATIO / 2 : 0
     for (let pitch = lower; pitch <= upper; pitch++) {
       let black = this.isBlack(pitch);
       let name = noteName(pitch);
@@ -182,17 +186,19 @@ export default class Keyboard extends React.PureComponent {
         [styles.active]: this.state.activeNotes[name]
       })
 
-      keys.push(<div key={pitch} className={styles.key_wrapper}>
-        <div
-          onMouseDown={this.onMouseDown}
-          onTouchStart={this.onTouchStart}
-          onTouchEnd={this.onTouchEnd}
-          data-note={name}
-          className={classes} />
-      </div>)
+      keys.push(<div key={pitch}
+        style={{"--key-position": black ? position - BLACK_KEY_RATIO / 2 : position}}
+        onMouseDown={this.onMouseDown}
+        onTouchStart={this.onTouchStart}
+        onTouchEnd={this.onTouchEnd}
+        data-note={name}
+        className={classes} />)
+      if (!black) position += 1
     }
 
-    return <div className={classNames(styles.keyboard, "keyboard", this.props.className)}>{keys}</div>
+    const widthUnits = position + (this.isBlack(upper) ? BLACK_KEY_RATIO / 2 : 0)
+    return <div className={classNames(styles.keyboard, "keyboard", this.props.className)}
+      style={{"--keyboard-units": widthUnits, "--black-key-ratio": BLACK_KEY_RATIO}}>{keys}</div>
   }
 
 }

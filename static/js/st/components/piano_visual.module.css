@@ -1,6 +1,20 @@
-.scroll { overflow-x: auto; padding: 16px 2px; }
-.keyboard { position: relative; height: 328.125px; min-width: 650px; color: var(--body-color); }
-.keyboard .white, .keyboard .black { position: absolute; top: 0; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: center; padding: 8px 2px; margin: 0; border: 1px solid #687080; border-radius: 0 0 6px 6px; box-shadow: none; font-size: 12px; span { line-height: 1.6; white-space: pre-line; } }
+.surface { min-width: 0; padding: 16px 2px; }
+.keyboard { position: relative; container-type: inline-size; height: 328.125px; color: var(--body-color); }
+.keyboard .white, .keyboard .black {
+    position: absolute;
+    top: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 8px 0;
+    margin: 0;
+    border: 1px solid #687080;
+    border-radius: 0 0 6px 6px;
+    box-shadow: none;
+    font-size: clamp(8px, 3cqw, 12px);
+    span { min-width: 0; line-height: 1.2; white-space: pre-line; overflow-wrap: anywhere; text-align: center; }
+}
 .white { width: calc(100% / 15); height: 312.5px; background: #fff; color: #171b25; }
 .black { width: calc(100% / 15 * .64); height: 195.3125px; background: #171b25; color: #fff; z-index: 1; }
 .white.active { background: #c6d8ff; color: #152b58; }

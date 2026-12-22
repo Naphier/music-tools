@@ -1,8 +1,9 @@
 .keyboard {
-    --white-key-width: 40px;
-    --black-key-width: 35px;
+    --white-key-width: calc(100% / var(--keyboard-units));
+    --black-key-width: calc(var(--white-key-width) * var(--black-key-ratio));
 
     box-sizing: border-box;
+    container-type: inline-size;
     user-select: none;
 
     position: absolute;
@@ -17,19 +18,16 @@
     }
 
     background: var(--body-background);
-    overflow: auto;
+    overflow: clip;
     border-top: 1px solid var(--border-color);
     white-space: nowrap;
     text-align: center;
 
-    .key_wrapper {
-        position: relative;
-        height: 100%;
-        display: inline-block;
-        vertical-align: top;
-    }
-
     .key {
+        position: absolute;
+        top: 0;
+        left: calc(var(--white-key-width) * var(--key-position));
+
         &.labeled::before {
             content: attr(data-note);
             position: absolute;
@@ -37,16 +35,13 @@
             left: 0;
             right: 0;
             text-align: center;
-            font-size: 14px;
+            font-size: clamp(7px, calc(65cqw / var(--keyboard-units)), 14px);
             color: #354351;
+            overflow: hidden;
         }
 
         &.black {
-            position: absolute;
             width: var(--black-key-width);
-            left: 0;
-            top: 0;
-            margin-left: calc(var(--black-key-width) / -2);
             border-radius: 0 0 var(--radius-control) var(--radius-control);
             bottom: 40%;
             background: #151a22;
@@ -69,9 +64,8 @@
             background: #f0f3f8;
             width: var(--white-key-width);
             height: calc(100% - 15.625px);
-            margin: 0 1px;
             border-radius: 0 0 var(--radius-control) var(--radius-control);
-            box-shadow: 0 0 0 1px #8190a0;
+            box-shadow: inset 0 0 0 1px #8190a0;
             z-index: 1;
 
             &:hover {
@@ -82,7 +76,7 @@
             &.active,
             &.held {
                 background: #8bb6ff;
-                box-shadow: 0 0 0 1px #58759f;
+                box-shadow: inset 0 0 0 1px #58759f;
             }
         }
     }
