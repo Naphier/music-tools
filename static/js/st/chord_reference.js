@@ -101,6 +101,15 @@ export function searchChords(query) {
     .replace(/\bsharp\b/gi, "#").replace(/\bflat\b/gi, "b")
   if (!normalized) return []
 
+  const inversion = normalized.match(/^([^/]+?)\s*\/\s*([A-G])([#b]*)$/i)
+  if (inversion) {
+    const [, symbol, letter, accidentals] = inversion
+    const bassNote = display(letter.toUpperCase() + accidentals.toLowerCase())
+    return searchChords(symbol)
+      .filter(chord => chord.notes.some(note => noteClass(note) === noteClass(bassNote)))
+      .map(chord => ({...chord, bassNote, symbol: `${chord.symbol}/${bassNote}`}))
+  }
+
   const compact = normalized.replace(/\s+/g, "")
   const symbol = compact.match(/^([A-Ga-g])([#b]?)(.*)$/)
   if (symbol) {

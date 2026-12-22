@@ -9,10 +9,10 @@ export function noteClass(note) {
   const natural = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}[match[1]]
   return (natural + [...match[2]].reduce((n, sign) => n + (sign === "#" ? 1 : -1), 0) + 24) % 12
 }
-export function assignFingers(frets) {
+export function assignFingers(frets, maxSpan = 3) {
   const stopped = frets.map((fret, index) => ({fret, index})).filter(item => item.fret > 0)
     .sort((a, b) => a.fret - b.fret || a.index - b.index)
-  if (stopped.length && stopped.at(-1).fret - stopped[0].fret > 3) return null
+  if (stopped.length && stopped.at(-1).fret - stopped[0].fret > maxSpan) return null
   const fingers = frets.map(() => null)
   let finger = 1
   for (const {fret, index} of stopped) {
@@ -64,32 +64,38 @@ const MOVEABLE = [
   [[null, 0, 2, 0, 1, 0], [null, 1, 3, 1, 2, 1]],
   [[null, 0, 2, 1, 2, 0], [null, 1, 3, 2, 4, 1]],
 ]
-const DOMINANT_SEVENTH_DEGREES = [0, 4, 7, 10]
-// Offsets above the bass, ordered by root, third, fifth, and seventh in the bass.
-const DOMINANT_DROP_OFFSETS = {
-  2: [[0, 7, 10, 16], [0, 6, 8, 15], [0, 5, 9, 15], [0, 6, 9, 14]],
-  3: [[0, 10, 16, 19], [0, 8, 15, 18], [0, 9, 15, 17], [0, 9, 14, 18]],
-}
-const DROP_STRING_SETS = [
-  [3, [0, 2, 3, 4]], [2, [0, 1, 2, 3]],
-  [3, [1, 3, 4, 5]], [2, [1, 2, 3, 4]],
-  [2, [2, 3, 4, 5]],
-]
+const DROP_SEVENTH_QUALITIES = new Set(["0,4,7,10", "0,4,7,11", "0,3,7,10", "0,3,6,10", "0,3,6,9"])
 
-function dominantDropVoicings(classes, bassClass) {
+function seventhDropVoicings(classes, bassClass) {
+  if (classes.length !== 4 || !classes.includes(bassClass)) return []
   const root = classes[0]
-  const inversion = DOMINANT_SEVENTH_DEGREES.indexOf((bassClass - root + 12) % 12)
-  if (classes.length !== 4 || inversion === -1 ||
-      !DOMINANT_SEVENTH_DEGREES.every(degree => classes.includes((root + degree) % 12))) return []
-  return DROP_STRING_SETS.map(([drop, strings]) => {
+  const degrees = classes.map(pitch => (pitch - root + 12) % 12).sort((a, b) => a - b)
+  if (!DROP_SEVENTH_QUALITIES.has(degrees.join(","))) return []
+
+  const inversion = degrees.indexOf((bassClass - root + 12) % 12)
+  const lowE = [0, 2, 3, 4], lowA = [1, 3, 4, 5]
+  // Put the familiar A-string minor grip and E-string dominant grip first.
+  const [firstDrop3, secondDrop3] = degrees[1] === 3 ? [lowA, lowE] : [lowE, lowA]
+  const stringSets = [
+    [3, firstDrop3], [2, [0, 1, 2, 3]],
+    [3, secondDrop3], [2, [1, 2, 3, 4]], [2, [2, 3, 4, 5]],
+  ]
+  return stringSets.map(([drop, strings]) => {
+    // Rotate the close voicing so the requested bass is the voice to drop.
+    const start = (inversion + drop) % 4
+    const voices = [0, 1, 2, 3].map(index => {
+      const degree = start + index
+      return degrees[degree % 4] + 12 * Math.floor(degree / 4)
+    })
+    const [dropped] = voices.splice(4 - drop, 1)
+    const offsets = [0, ...voices.map(pitch => pitch - dropped + 12)]
     const openBass = OPEN_PITCHES[strings[0]]
     const bassPitch = openBass + (bassClass - openBass % 12 + 12) % 12
-    const offsets = DOMINANT_DROP_OFFSETS[drop][inversion]
     const positions = strings.map((string, index) => bassPitch + offsets[index] - OPEN_PITCHES[string])
     const octave = Math.min(...positions) < 0 ? 12 : 0
     const frets = Array(6).fill(null)
     strings.forEach((string, index) => { frets[string] = positions[index] + octave })
-    return {frets, fingers: assignFingers(frets), drop}
+    return {frets, fingers: assignFingers(frets, 4), drop}
   })
 }
 
@@ -114,7 +120,7 @@ export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
       category: source === "Common" ? source : frets.every(fret => fret !== 0) ? "Moveable" : source,
       score: Math.max(...frets.map(f => f ?? 0)) * 2 + frets.filter(f => f === null).length})
   }
-  dominantDropVoicings(classes, bassClass).forEach(({frets, fingers, drop}) => add(frets, fingers, "Common", drop))
+  seventhDropVoicings(classes, bassClass).forEach(({frets, fingers, drop}) => add(frets, fingers, "Common", drop))
   COMMON.forEach(([frets, fingers]) => add(frets, fingers, "Common"))
   // Familiar open shapes are offered before moveable and generated forms.
   const familiar = candidates.length

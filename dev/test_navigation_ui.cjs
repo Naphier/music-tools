@@ -242,6 +242,17 @@ async function main() {
       await shape.scrollIntoViewIfNeeded()
       await studioPage.screenshot({path: path.join(out, `chord-reference-${symbol}.png`)})
     }
+    for (const symbol of ['Cmaj7/E', 'Dm7/F', 'Bm7b5/D', 'Cdim7/A']) {
+      await chordSearch.fill(symbol)
+      await studioPage.getByRole('heading', {name: symbol.replace('b5', '♭5'), exact: true}).waitFor()
+      assert.equal(await studioPage.getByText('Drop 2', {exact: true}).count(), 3)
+      assert.equal(await studioPage.getByText('Drop 3', {exact: true}).count(), 2)
+    }
+    await studioPage.screenshot({path: path.join(out, 'chord-reference-drop-inversions.png')})
+    await studioPage.getByRole('link', {name: 'Open Cdim7/A in Chord Lab', exact: true}).first().click()
+    const diminishedInversion = matches.getByRole('tab', {name: /^Cdim7\/A/})
+    await diminishedInversion.waitFor()
+    assert.equal(await diminishedInversion.getAttribute('aria-selected'), 'true')
     await studioPage.goto(base + '/chord-sheet')
     await studioPage.getByRole('heading', {name: 'Chord Sheet Maker'}).waitFor()
     await studioPage.screenshot({path: path.join(out, 'royal-blue-chord-sheet.png')})
