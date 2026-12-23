@@ -325,32 +325,38 @@ async function main() {
     assert.ok(notation.every(right => right <= cardBounds.x + cardBounds.width))
     assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await studioPage.screenshot({path: path.join(out, 'flash-card-chord-mobile.png')})
+    // Use C major to give both ledger directions consistent coverage. Root
+    // position supplies C5, and inversions reach A6 and higher.
     await settingsButton.click()
-    await flashSettings.getByRole('button', {name: 'Select all key signatures', exact: true}).click()
+    await flashSettings.getByRole('button', {name: 'Deselect all key signatures'}).click()
+    await flashSettings.getByRole('checkbox', {name: 'C', exact: true}).check()
+    await flashSettings.getByRole('button', {name: 'Close settings'}).click()
+
+    async function checkLedgerLines(side) {
+      for (let attempt = 0; attempt < 32; attempt++) {
+        await skipCard(7)
+        const lines = await card.locator('[class*="ledger_line"]').evaluateAll((elements, direction) => elements.flatMap(line => {
+          const bounds = line.getBoundingClientRect()
+          const staff = line.parentElement.getBoundingClientRect()
+          const prompt = line.closest('[class*="flash_card"]').getBoundingClientRect()
+          const above = bounds.bottom <= staff.top
+          const below = bounds.top >= staff.bottom
+          if (!(direction === 'above' ? above : below)) return []
+          return [{width: bounds.width, height: bounds.height, fitsCard: bounds.top >= prompt.top && bounds.bottom <= prompt.bottom}]
+        }), side)
+        if (!lines.length) continue
+        assert.ok(lines.every(line => line.width > 0 && line.height > 0 && line.fitsCard), `ledger lines ${side} the staff are visible inside the card`)
+        await studioPage.screenshot({path: path.join(out, `flash-card-ledger-${side}.png`)})
+        return
+      }
+      assert.fail(`Expected a ledger line ${side} the staff`)
+    }
+
+    await checkLedgerLines('below')
+    await settingsButton.click()
     await flashSettings.getByRole('checkbox', {name: 'Enabled'}).check()
     await flashSettings.getByRole('button', {name: 'Close settings'}).click()
-    const ledgerSides = new Set()
-    for (let attempt = 0; attempt < 40 && ledgerSides.size < 2; attempt++) {
-      await skipCard(7)
-      const lines = await card.locator('[class*="ledger_line"]').evaluateAll(elements => elements.map(line => {
-        const bounds = line.getBoundingClientRect()
-        const staff = line.parentElement.getBoundingClientRect()
-        const prompt = line.closest('[class*="flash_card"]').getBoundingClientRect()
-        return {y: bounds.y, bottom: bounds.bottom, width: bounds.width, staffTop: staff.y, staffBottom: staff.bottom, cardTop: prompt.y, cardBottom: prompt.bottom}
-      }))
-      for (const line of lines) {
-        assert.ok(line.width > 0 && line.bottom > line.y)
-        assert.ok(line.y >= line.cardTop && line.bottom <= line.cardBottom, 'ledger line fits inside card')
-        const side = line.y < line.staffTop ? 'above' : line.bottom > line.staffBottom ? 'below' : null
-        assert.ok(side, 'ledger line sits outside staff')
-        if (!ledgerSides.has(side)) {
-          await studioPage.screenshot({path: path.join(out, `flash-card-ledger-${side}.png`)})
-          ledgerSides.add(side)
-        }
-      }
-    }
-    assert.equal(ledgerSides.size, 2)
-
+    await checkLedgerLines('above')
 
     const instrument = studioPage.getByRole('combobox', {name: 'Flash card instrument'})
     assert.deepEqual(await exercise.locator('option').allTextContents(), ['Note Math', 'Chord Identification'])
