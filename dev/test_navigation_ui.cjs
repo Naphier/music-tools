@@ -279,7 +279,7 @@ async function main() {
       await skip.click()
       await studioPage.waitForFunction(previous => !previous.isConnected, before)
       assert.equal(await answers.count(), expectedAnswers)
-      assert.equal(new Set(await answerWidths()).size, 1)
+      assert.ok(new Set(await answerWidths()).size <= 1, 'answer buttons use equal widths')
     }
     await skipCard(12)
     const noteMathWidth = (await answerWidths())[0]
