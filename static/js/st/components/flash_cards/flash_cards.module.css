@@ -121,7 +121,7 @@
     }
 
     .skip { justify-self: center; }
-    .note_math_keyboard { position: static; border: 1px solid var(--border-color); }
+    .note_math_keyboard { position: relative; inset: auto; border: 1px solid var(--border-color); }
 
     @media (pointer: coarse) {
         .card_options > button, .skip { min-height: 44px; }
