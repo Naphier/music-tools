@@ -7,10 +7,12 @@ import ui from "st/components/ui.module.css"
 import styles from "st/components/flash_cards/flash_cards.module.css"
 import NoteMathExercise from "st/components/flash_cards/note_math_exercise"
 import ChordIdentificationExercise from "st/components/flash_cards/chord_identification_exercise"
+import GuitarExercise from "st/components/flash_cards/guitar_exercise"
 
 const exercises = {
   "note-math": NoteMathExercise,
   "chord-identification": ChordIdentificationExercise,
+  guitar: GuitarExercise,
 }
 
 export default function FlashCardPage({mode = "note-math"}) {
