@@ -55,6 +55,8 @@
 .fret_numbers span { text-align: center; font-size: 12px; padding-top: 8px; small { display: block; line-height: 1; } }
 
 .quiz {
+    width: min(100%, 27rem);
+    margin-inline: auto;
     .fretboard { min-width: 0; }
     .scroll { overflow: visible; }
     .string > div { min-height: 27px; cursor: default; &:hover { background: transparent; } }

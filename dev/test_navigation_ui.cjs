@@ -348,7 +348,9 @@ async function main() {
     await flashSettings.getByRole('button', {name: 'Close settings'}).click()
     assert.equal(await guitarAnswers.getByRole('button').count(), 7)
     assert.match(await guitarPrompt.innerText(), /fret (?:[6-9]|1[0-2])$/)
-    const quizFretboard = studioPage.locator('main [aria-label="Guitar fretboard"]')
+    const fretboardSelector = 'main [aria-label="Guitar fretboard"]'
+    await studioPage.waitForFunction(selector => document.querySelectorAll(selector).length === 1, fretboardSelector)
+    const quizFretboard = studioPage.locator(fretboardSelector)
     assert.ok(await quizFretboard.evaluate(board => board.scrollWidth <= board.clientWidth))
     assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-mobile.png')})
