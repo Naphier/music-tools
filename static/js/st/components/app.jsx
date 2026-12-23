@@ -142,6 +142,7 @@ class Layout extends React.Component {
         <Route path="/flash-cards">
           <Route path="note-math" element={<FlashCardPage key="note-math" mode="note-math" />} />
           <Route path="chord-identification" element={<FlashCardPage key="chord-identification" mode="chord-identification" />} />
+          <Route path="guitar" element={<FlashCardPage key="guitar" mode="guitar" />} />
           <Route index element={<Navigate replace to="/flash-cards/note-math" />} />
         </Route>
 
