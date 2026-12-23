@@ -36,7 +36,7 @@
     &.g_staff {
         .cleff {
             position: absolute;
-            left: 14px;
+            left: var(--staff-clef-inset, 14px);
             height: 165%;
             top: -28%;
         }
@@ -95,7 +95,7 @@
 
     .key_signature {
         position: absolute;
-        left: 100px;
+        left: var(--staff-signature-inset, 100px);
         top: 0;
         bottom: 0;
 
@@ -198,7 +198,7 @@
     .staff_notes {
         position: absolute;
         top: 0;
-        left: 120px;
+        left: var(--staff-notes-inset, 120px);
         right: 0;
         bottom: 0;
 

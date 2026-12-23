@@ -1,27 +1,14 @@
 .flash_card_page {
-    .flash_card_header {
+    .exercise_controls {
         display: flex;
         align-items: center;
-        border-bottom: 1px solid color-mix(in srgb, var(--border-color), transparent 50%);
-        padding: 8px 20px;
-        background: rgba(255, 255, 255, 0.3);
-
-        > .exercise_label {
-            flex: 1;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            font-weight: bold;
-        }
+        gap: var(--control-gap);
+        select { min-width: 0; }
     }
 
     .card_holder {
         text-align: center;
-        margin: 40px 0;
-
-        @media (max-width: 1100px) {
-            margin-top: 0;
-        }
+        margin: 24px 0 0;
     }
 
     .no_cards_error {
@@ -46,17 +33,20 @@
     }
 
     .flash_card {
+        box-sizing: border-box;
+        display: grid;
+        place-items: center;
+        width: min(100%, 38rem);
+        min-height: 180px;
+        margin-inline: auto;
+        padding: 18px clamp(10px, 3vw, 24px);
         background: var(--surface);
-        font-size: 80px;
-        display: inline-block;
-        padding: 80px 40px;
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        box-shadow: 0 8px 26px rgb(0 0 0 / 20%);
+        font-size: clamp(1.65rem, 6vw, 4.2rem);
         font-weight: bold;
         position: relative;
-
-        @media (max-width: 1100px) {
-            font-size: 60px;
-            display: block;
-        }
     }
 
     .card_row {
@@ -76,6 +66,7 @@
                     bottom: 0;
                     left: 0;
                     background: var(--body-color);
+                    border-radius: inherit;
                     opacity: 0.5;
                     transition: opacity var(--card-transition-speed) ease;
                 }
@@ -109,45 +100,50 @@
         }
     }
 
-    .start_message {
-        background: var(--surface);
-        padding: 20px;
-        margin: 40px auto;
-        text-align: center;
-        max-width: 400px;
+    .card_actions {
+        display: grid;
+        gap: 10px;
+        width: min(100%, 38rem);
+        margin: 16px auto 0;
     }
 
     .card_options {
-        margin-top: 40px;
-        text-align: center;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
 
         > button {
-            margin-left: 15px;
-            font-size: var(--control-font-size);
-            padding: var(--control-padding-y) var(--control-padding-x);
-
-            &:first-child {
-                margin-left: 0;
-            }
-        }
-
-        @media (max-width: 1100px) {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            margin: 0;
-            padding: 10px;
-            background: color-mix(in srgb, var(--body-background), transparent 20%);
-
-            > button {
-                margin: 5px;
-            }
+            flex: 0 0 46px;
+            min-height: 38px;
+            padding-inline: 2px;
         }
     }
 
-    .exercise_selector {
-        display: block;
+    .skip { justify-self: center; }
+    .note_math_keyboard { position: static; border: 1px solid var(--border-color); }
+
+    @media (pointer: coarse) {
+        .card_options > button, .skip { min-height: 44px; }
+    }
+
+    .settings_group h4 {
+        margin: 0 0 var(--panel-gap);
+        color: var(--text-muted);
+        font-size: 13px;
+    }
+
+    .settings_grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+        gap: 4px;
+    }
+
+    .bulk_actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--control-gap);
+        margin-bottom: var(--panel-gap);
     }
 
     .test_group {
@@ -183,29 +179,15 @@
         gap: 5px;
         grid-template-columns: minmax(0, 1fr);
     }
-
-    .with_keyboard {
-        padding-bottom: var(--keyboard-height);
-    }
-
-    .note_math_keyboard {
-        position: fixed;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        z-index: 1;
-    }
 }
 
-.chord_identification_exercise {
-    .flash_card {
-        padding-top: 10px;
-        padding-bottom: 10px;
+.chord_identification_exercise .flash_card {
+    --staff-clef-inset: 7px;
+    --staff-signature-inset: 58px;
+    --staff-notes-inset: 64px;
 
-        :global(.staff)  {
-            min-width: 300px;
-            font-size: 12px;
-        }
+    > div {
+        box-sizing: border-box;
+        width: min(100%, 380px);
     }
 }
-

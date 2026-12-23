@@ -21,14 +21,13 @@ export {
   enabledRootPreset,
 } from "st/note_math_helpers.mjs"
 
-import {CardHolder} from "st/components/flash_cards/common"
+import {CardActions, CardHolder} from "st/components/flash_cards/common"
 import Keyboard from "st/components/keyboard"
 
 import * as React from "react"
 import classNames from "classnames"
 import MersenneTwister from "mersennetwister"
 import {shuffled} from "st/util"
-import settingsPanelStyles from "st/components/settings_panel.module.css"
 import flashCardStyles from "st/components/flash_cards/flash_cards.module.css"
 import staffStyles from "st/components/staff.module.css"
 
@@ -36,7 +35,6 @@ import * as types from "prop-types"
 
 export default class NoteMathExercise extends React.PureComponent {
   static exerciseName = "Note Math"
-  static exerciseId = "note_math"
 
   static propTypes = {
     settings: types.object.isRequired,
@@ -87,7 +85,7 @@ export default class NoteMathExercise extends React.PureComponent {
         ACCIDENTAL_PITCHES.every(pitch => !settings.enabledRoots[SHARP_NAMES[pitch]])
 
       return <>
-        <section className={settingsPanelStyles.settings_group}>
+        <section className={flashCardStyles.settings_group}>
           <h4>Options</h4>
           <div className={flashCardStyles.option_list}>
             {this.renderToggle("randomizeAccidentals", "Randomize b/#")}
@@ -95,9 +93,9 @@ export default class NoteMathExercise extends React.PureComponent {
             {this.renderToggle("virtualMidiKeyboard", "Virtual MIDI Keyboard")}
           </div>
         </section>
-        <section className={settingsPanelStyles.settings_group}>
+        <section className={flashCardStyles.settings_group}>
           <h4>Root notes</h4>
-          <div className={settingsPanelStyles.button_group}>
+          <div className={flashCardStyles.settings_grid}>
             <label className={classNames(flashCardStyles.test_group, {
               [flashCardStyles.selected]: allRootsEnabled,
             })}>
@@ -162,7 +160,7 @@ export default class NoteMathExercise extends React.PureComponent {
     this.showNext(this.refreshCards())
 
     this.upListener = event => {
-      if (this.props.settings.virtualMidiKeyboard) {
+      if (this.props.settings.virtualMidiKeyboard || event.target.closest?.("input, textarea, select, dialog")) {
         return
       }
 
@@ -197,12 +195,12 @@ export default class NoteMathExercise extends React.PureComponent {
     let card = this.state.currentCard
     let errorMessage = card ? null : <strong className={flashCardStyles.no_cards_error}>Please enable some cards from settings</strong>
 
-    return <div className={classNames("note_math_exercise flash_card_exercise", {
-      [flashCardStyles.with_keyboard]: this.props.settings.virtualMidiKeyboard,
-    })}>
+    return <div className="note_math_exercise flash_card_exercise">
       {errorMessage}
       <CardHolder>{this.renderCurrentCard()}</CardHolder>
-      {this.props.settings.virtualMidiKeyboard ? this.renderKeyboard() : this.renderCardOptions()}
+      {card && <CardActions onSkip={() => this.showNext()}>
+        {this.props.settings.virtualMidiKeyboard ? this.renderKeyboard() : this.renderCardOptions()}
+      </CardActions>}
     </div>
   }
 
@@ -227,6 +225,7 @@ export default class NoteMathExercise extends React.PureComponent {
       {card.options.map(option =>
         <button
           key={option.pitch}
+          type="button"
           disabled={this.state.cardMistakes && this.state.cardMistakes[option.pitch]}
           onClick={e => {
             e.preventDefault()
