@@ -59,7 +59,11 @@
     margin-inline: auto;
     .fretboard { min-width: 0; }
     .scroll { overflow: visible; }
-    .string > div { min-height: 27px; cursor: default; &:hover { background: transparent; } }
+    .string > button {
+        min-width: 0;
+        min-height: 30px;
+        &[aria-disabled="true"] { background: color-mix(in srgb, var(--error-color), transparent 80%); }
+    }
     .note, .selected_note { min-width: 0; min-height: 0; font-size: 11px; }
     .selected_note { width: min(14px, 80%); aspect-ratio: 1; background: var(--button-color); }
     .fret_numbers span { font-size: 10px; padding-top: 4px; }

@@ -2,8 +2,9 @@
     .exercise_controls {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: var(--control-gap);
-        select { min-width: 0; }
+        select { min-width: 0; font-size: 14px; }
     }
 
     .card_holder {
@@ -191,17 +192,4 @@
         box-sizing: border-box;
         width: min(100%, 380px);
     }
-}
-
-.flash_card_page .flash_card.guitar_card {
-    display: block;
-    min-height: 0;
-    font-size: inherit;
-    font-weight: normal;
-}
-.guitar_prompt { margin: 0 0 10px; font-size: 1rem; font-weight: 700; }
-.card_options > .guitar_wrong {
-    border-color: var(--error-color);
-    color: var(--error-color);
-    cursor: default;
 }

@@ -15,6 +15,8 @@ import NoteList from "st/note_list"
 import {KeySignature} from "st/music"
 import {ChordGenerator} from "st/chord_generators"
 
+import ChordDiagram from "st/components/chord_diagram"
+import {guitarChordVoicings, noteClass} from "st/guitar_chords"
 import {GStaff} from "st/components/staves"
 
 export default class ChordIdentificationExercise extends React.PureComponent {
@@ -25,6 +27,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
 
   static propTypes = {
     settings: types.object.isRequired,
+    guitar: types.bool,
   }
 
   static defaultSettings() {
@@ -173,13 +176,16 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       return
     }
 
-    let notes = card.chord.getRange(card.octave, card.notes, card.inversion)
+    const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
+    const [voicing] = this.props.guitar
+      ? guitarChordVoicings(notes.map(note => note.replace(/\d+$/, "")), 1)
+      : []
 
     return <div key={this.state.cardNumber} className={flashCardStyles.card_row}>
       <div className={classNames(flashCardStyles.flash_card, {
         [staffStyles.errorshake]: this.state.cardError,
       })}>
-        <GStaff
+        {voicing ? <ChordDiagram frets={voicing.frets} fingers={voicing.fingers} quiz /> : <GStaff
           heldNotes={{}}
           notes={new NoteList([notes])}
           keySignature={card.keySignature}
@@ -187,7 +193,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
           noteShaking={false}
           keySignatureSpacing={14}
           scale={0.7}
-        />
+        />}
       </div>
     </div>
   }
@@ -261,9 +267,13 @@ export default class ChordIdentificationExercise extends React.PureComponent {
 
     let card = this.state.currentCard
 
-    let cardAnswer = `${card.chord.root}${card.chord.chordShapeName()}`
+    const shape = card.chord.chordShapeName()
+    const [, root, quality] = answer.match(/^([A-G][#b]?)(M|m|dim)$/) || []
+    const correctRoot = this.props.guitar && root
+      ? noteClass(root) === noteClass(card.chord.root)
+      : root === card.chord.root
 
-    if (cardAnswer == answer) {
+    if (correctRoot && quality === shape) {
       this.setState(this.generateNext())
     } else {
       let mistakes = this.state.cardMistakes || {}

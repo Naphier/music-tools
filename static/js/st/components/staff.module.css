@@ -53,13 +53,8 @@
     .ledger_line {
         position: absolute;
         height: 2px;
-        background: var(--text-muted);
-
-        &.above {
-        }
-
-        &.below {
-        }
+        background: var(--body-color);
+        transform: translateY(-50%);
     }
 
     .lines {

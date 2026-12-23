@@ -29,6 +29,7 @@ export default class StaffNotes extends React.Component {
 
     return <div ref="notes" className={this.classNames()}>
       <LedgerLines key="ledger_lines"
+        keySignature={this.props.keySignature}
         offsetLeft={keySignatureWidth}
         upperRow={this.props.upperRow}
         lowerRow={this.props.lowerRow}
