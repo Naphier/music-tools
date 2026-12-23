@@ -25,6 +25,7 @@ const navigationGroups = [
   ["Practice", [
     ["/play-along", "Play Along", "play"],
     ["/drum-machine", "Drum Machine", "grid"],
+    ["/piano-synth", "Piano Synthesizer", "waveform"],
     ["/chord-sheet", "Chord Sheet", "sheet"],
   ]],
   ["Reference", [

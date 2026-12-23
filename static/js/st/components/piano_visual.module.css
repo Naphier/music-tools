@@ -1,5 +1,5 @@
 .surface { min-width: 0; padding: 16px 2px; }
-.keyboard { position: relative; container-type: inline-size; height: 328.125px; color: var(--body-color); }
+.keyboard { position: relative; container-type: inline-size; height: 328.125px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; color: var(--body-color); }
 .keyboard .white, .keyboard .black {
     position: absolute;
     top: 0;

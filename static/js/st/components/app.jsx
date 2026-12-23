@@ -13,6 +13,7 @@ import FeedbackPage from "st/components/pages/feedback_page"
 import MidiMonitorPage from "st/components/pages/midi_monitor"
 import SongsPage from "st/components/pages/songs"
 import NotFoundPage from "st/components/pages/not_found"
+import PianoSynthPage from "st/components/pages/piano_synth_page"
 import DrumMachinePage from "st/components/pages/drum_machine_page"
 import GuitarScalesPage from "st/components/pages/guitar_scales_page"
 import ChordLabPage from "st/components/pages/chord_lab_page"
@@ -153,6 +154,7 @@ class Layout extends React.Component {
           <Route path="*" element={<SongsPage filter="invalid" {...pageProps} />} />
         </Route>
 
+        <Route path="/piano-synth" element={<PianoSynthPage />} />
         <Route path="/drum-machine" element={<DrumMachinePage {...pageProps} />} />
         <Route path="/scales" element={<GuitarScalesPage {...pageProps} />} />
         <Route path="/guitar-scales" element={<Navigate replace to="/scales" />} />
