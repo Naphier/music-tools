@@ -325,40 +325,96 @@ async function main() {
     assert.ok(notation.every(right => right <= cardBounds.x + cardBounds.width))
     assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await studioPage.screenshot({path: path.join(out, 'flash-card-chord-mobile.png')})
-
-    await exercise.selectOption('guitar')
-    await studioPage.waitForURL(base + '/flash-cards/guitar')
-    const guitarAnswers = studioPage.getByRole('group', {name: 'Note answers'})
-    const guitarPrompt = studioPage.getByRole('status').filter({hasText: 'string · fret'})
-    const guess = (await guitarPrompt.innerText()).trim()
-    const [, string, fret] = guess.match(/^(.*?) string · fret (\d+)$/)
-    const tuning = {'Low E': 4, A: 9, D: 2, G: 7, B: 11, 'High E': 4}
-    const names = ['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G', 'G♯/A♭', 'A', 'A♯/B♭', 'B']
-    const pitch = (tuning[string] + Number(fret)) % 12
-    const wrongAnswer = guitarAnswers.getByRole('button', {name: names[(pitch + 1) % 12], exact: true})
-    await wrongAnswer.click()
-    assert.equal(await wrongAnswer.getAttribute('aria-disabled'), 'true')
-    await guitarPrompt.filter({hasText: 'Try again'}).waitFor()
-    await guitarAnswers.getByRole('button', {name: names[pitch], exact: true}).click()
-    assert.notEqual((await guitarPrompt.innerText()).trim(), guess)
-    await skipCard(12)
+    // Use C major to give both ledger directions consistent coverage. Root
+    // position supplies C5, and inversions reach A6 and higher.
     await settingsButton.click()
-    await flashSettings.getByLabel('Fret range').selectOption('high')
-    await flashSettings.getByLabel('Natural notes only').check()
+    await flashSettings.getByRole('button', {name: 'Deselect all key signatures'}).click()
+    await flashSettings.getByRole('checkbox', {name: 'C', exact: true}).check()
     await flashSettings.getByRole('button', {name: 'Close settings'}).click()
-    assert.equal(await guitarAnswers.getByRole('button').count(), 7)
-    assert.match(await guitarPrompt.innerText(), /fret (?:[6-9]|1[0-2])$/)
-    const fretboardSelector = 'main [aria-label="Guitar fretboard"]'
-    await studioPage.waitForFunction(selector => document.querySelectorAll(selector).length === 1, fretboardSelector)
-    const quizFretboard = studioPage.locator(fretboardSelector)
+
+    async function checkLedgerLines(side) {
+      for (let attempt = 0; attempt < 32; attempt++) {
+        await skipCard(7)
+        const lines = await card.locator('[class*="ledger_line"]').evaluateAll((elements, direction) => elements.flatMap(line => {
+          const bounds = line.getBoundingClientRect()
+          const staff = line.parentElement.getBoundingClientRect()
+          const prompt = line.closest('[class*="flash_card"]').getBoundingClientRect()
+          const above = bounds.bottom <= staff.top
+          const below = bounds.top >= staff.bottom
+          if (!(direction === 'above' ? above : below)) return []
+          return [{width: bounds.width, height: bounds.height, fitsCard: bounds.top >= prompt.top && bounds.bottom <= prompt.bottom}]
+        }), side)
+        if (!lines.length) continue
+        assert.ok(lines.every(line => line.width > 0 && line.height > 0 && line.fitsCard), `ledger lines ${side} the staff are visible inside the card`)
+        await studioPage.screenshot({path: path.join(out, `flash-card-ledger-${side}.png`)})
+        return
+      }
+      assert.fail(`Expected a ledger line ${side} the staff`)
+    }
+
+    await checkLedgerLines('below')
+    await settingsButton.click()
+    await flashSettings.getByRole('checkbox', {name: 'Enabled'}).check()
+    await flashSettings.getByRole('button', {name: 'Close settings'}).click()
+    await checkLedgerLines('above')
+
+    const instrument = studioPage.getByRole('combobox', {name: 'Flash card instrument'})
+    assert.deepEqual(await exercise.locator('option').allTextContents(), ['Note Math', 'Chord Identification'])
+    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Staff', 'Guitar'])
+    await instrument.selectOption('guitar')
+    const diagram = card.getByRole('img', {name: /^Guitar chord:/})
+    const shape = await diagram.getAttribute('aria-label')
+    assert.equal(await card.locator('[class*="staff_lines"]').count(), 0)
+    assert.equal(await card.getByLabel('Copy chord diagram').count(), 0)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-chord-mobile.png')})
+    const openPitches = [40, 45, 50, 55, 59, 64]
+    const pitchClasses = shape.split(': ')[1].split(', ').flatMap((string, index) => {
+      if (string.includes('muted')) return []
+      return [(openPitches[index] + Number(string.match(/fret (\d+)/)?.[1] ?? 0)) % 12]
+    })
+    const triads = {'0,4,7': 'M', '0,3,7': 'm', '0,3,6': 'dim'}
+    const root = pitchClasses.find(pitch => triads[[...new Set(pitchClasses.map(p => (p - pitch + 12) % 12))].sort().join(',')])
+    const quality = triads[[...new Set(pitchClasses.map(p => (p - root + 12) % 12))].sort().join(',')]
+    const rootName = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][root]
+    const beforeChord = await card.elementHandle()
+    await studioPage.getByRole('button', {name: rootName[0], exact: true}).click()
+    if (rootName.endsWith('#')) await studioPage.getByRole('button', {name: '♯', exact: true}).click()
+    await studioPage.getByRole('button', {name: quality, exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeChord)
+
+    await exercise.selectOption('note-math')
+    await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=guitar')
+    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Notes', 'Guitar'])
+    const quizFretboard = studioPage.getByRole('region', {name: 'Guitar fretboard'})
+    const fretButtons = quizFretboard.getByRole('button')
+    await quizFretboard.waitFor()
+    assert.equal(await answers.count(), 0)
+    assert.equal(await fretButtons.count(), 78)
     assert.ok(await quizFretboard.evaluate(board => board.scrollWidth <= board.clientWidth))
+    const rootPosition = quizFretboard.getByRole('button', {name: /root D(?:,|$)/})
+    await rootPosition.focus()
+    await rootPosition.press((await rootPosition.getAttribute('aria-label')).includes('fret 12') ? 'ArrowLeft' : 'ArrowRight')
+    assert.equal(await rootPosition.evaluate(button => button === document.activeElement), false)
+    await rootPosition.click()
+    assert.equal(await rootPosition.getAttribute('aria-disabled'), 'true')
+    const intervalSteps = {2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11}
+    const interval = (await card.innerText()).match(/^(\d) of D/)[1]
+    const target = (2 + intervalSteps[interval]) % 12
+    const fret = (target - openPitches[5] % 12 + 12) % 12
+    const beforeNote = await card.elementHandle()
+    await quizFretboard.getByRole('button', {name: `High E ${fret ? `fret ${fret}` : 'open'}`, exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeNote)
+    await skipCard(0)
     assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-mobile.png')})
+    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-note-mobile.png')})
     await studioPage.setViewportSize({width: 1280, height: 850})
     await studioPage.goto(base + '/flash-cards/guitar')
-    assert.equal(await exercise.inputValue(), 'guitar')
-    await guitarPrompt.waitFor()
-    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-desktop.png')})
+    await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=guitar')
+    await quizFretboard.waitFor()
+    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-note-desktop.png')})
+    await instrument.selectOption('')
+    assert.equal(await quizFretboard.count(), 0)
+    assert.equal(await answers.count(), 12)
     await studio.close()
 
     const context = await browser.newContext({viewport: {width: 1280, height: 900}})

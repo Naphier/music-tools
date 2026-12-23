@@ -1,5 +1,4 @@
 import * as React from "react"
-import classNames from "classnames"
 import {noteStaffOffset} from "st/music"
 
 import * as types from "prop-types"
@@ -12,6 +11,7 @@ export default class LedgerLines extends React.PureComponent {
     lowerRow: types.number,
     pixelsPerBeat: types.number,
     offsetLeft: types.number,
+    keySignature: types.object,
   }
 
   render() {
@@ -36,7 +36,7 @@ export default class LedgerLines extends React.PureComponent {
   renderLedgerLinesForNote(note, idx) {
     const props = this.props
 
-    let offset = noteStaffOffset(note.note)
+    let offset = noteStaffOffset(props.keySignature?.enharmonic(note.note) ?? note.note)
     let outside = offset > props.upperRow || offset < props.lowerRow
     if (!outside) {
       return
@@ -66,23 +66,15 @@ export default class LedgerLines extends React.PureComponent {
     let right = offsetLeft + note.getStop() * props.pixelsPerBeat + 10
 
     for (let i = 0; i < numLines; i++) {
-      let style = {
+      const style = {
         left: `${left}px`,
         width: `${right - left}px`,
-      }
-
-      if (below) {
-        style.top = `${100 + 25*(i + 1)}%`;
-      } else {
-        style.bottom = `${100 + 25*(i + 1)}%`;
+        top: `${below ? 100 + 25 * (i + 1) : -25 * (i + 1)}%`,
       }
 
       lines.push(<div
-        key={`leger-${idx}-${i}`}
-        className={classNames(styles.ledger_line, {
-          [styles.above]: !below,
-          [styles.below]: below
-        })}
+        key={`ledger-${idx}-${i}`}
+        className={styles.ledger_line}
         style={style} />);
     }
 

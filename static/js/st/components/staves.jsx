@@ -47,24 +47,19 @@ export class Staff extends React.PureComponent {
   notesRowRange() {
     let min, max
 
-    if (this.props.notes instanceof SongNoteList) {
-      this.props.notes.forEach(note => {
-        if (this.props.filterPitch) {
-          let pitch = parseNote(note.note)
-          if (!this.props.filterPitch(pitch)) {
-            return
-          }
-        }
+    const {notes, keySignature, filterPitch} = this.props
+    const measure = note => {
+      if (filterPitch && !filterPitch(parseNote(note))) return
+      const row = noteStaffOffset(note)
+      min = min == null ? row : Math.min(min, row)
+      max = max == null ? row : Math.max(max, row)
+    }
 
-        let row = noteStaffOffset(note.note)
-
-        if (min == null || row < min) {
-          min = row
-        }
-
-        if (max == null || row > max) {
-          max = row
-        }
+    if (notes instanceof SongNoteList) {
+      notes.forEach(note => measure(note.note))
+    } else if (notes instanceof NoteList) {
+      notes.forEach(column => {
+        for (const note of [column].flat()) measure(keySignature?.enharmonic(note) ?? note)
       })
     }
 
@@ -86,7 +81,7 @@ export class Staff extends React.PureComponent {
 
     let height = DEFAULT_HEIGHT * (this.props.scale || 1)
 
-    let noteHeight = height * 0.2 // height of 1 bar
+    let noteHeight = height / 4 // distance between two staff lines
 
     let [minRow, maxRow] = this.notesRowRange()
 

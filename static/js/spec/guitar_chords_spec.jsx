@@ -15,6 +15,21 @@ function elements(node) {
 }
 
 describe("Guitar chord diagrams and voicings", () => {
+  it("provides a complete guitar diagram for every flash card triad and inversion", () => {
+    for (const [quality, intervals] of [["major", [0, 4, 7]], ["minor", [0, 3, 7]], ["diminished", [0, 3, 6]]]) {
+      const names = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+      for (const [root, name] of names.entries()) {
+        const notes = intervals.map(interval => names[(root + interval) % 12])
+        for (const bass of notes) {
+          const [shape] = guitarChordVoicings(notes, 1, bass)
+          const pitches = (shape?.frets ?? []).flatMap((fret, string) => fret === null ? [] : [OPEN_PITCHES[string] + fret])
+          expect([...new Set(pitches.map(pitch => pitch % 12))].sort()).withContext(`${name} ${quality} / ${bass}`).toEqual(notes.map(noteClass).sort())
+          expect(Math.min(...pitches) % 12).toBe(noteClass(bass))
+        }
+      }
+    }
+  })
+
   it("offers familiar C, G and D fingerings before moveable shapes", () => {
     for (const [symbol, frets] of [["C", [null, 3, 2, 0, 1, 0]], ["G", [3, 2, 0, 0, 0, 3]], ["D", [null, null, 0, 2, 3, 2]]]) {
       const shape = guitarChordVoicings(searchChords(symbol)[0].notes)[0]
