@@ -24,6 +24,7 @@ export class Staff extends React.PureComponent {
     cleffImage: types.string.isRequired,
     staffClass: types.string.isRequired,
     keySignature: types.object,
+    keySignatureSpacing: types.number,
     pixelsPerBeat: types.number,
     noteWidth: types.number,
 
@@ -158,7 +159,7 @@ export class Staff extends React.PureComponent {
         let fromTop = topOffset - noteStaffOffset(n);
         let style = {
           top: `${Math.floor(fromTop * 25/2)}%`,
-          left: `${i * 20}px`
+          left: `${i * (this.props.keySignatureSpacing ?? 20)}px`
         }
 
         return <img

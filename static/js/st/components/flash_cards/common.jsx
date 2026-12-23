@@ -3,6 +3,13 @@ import {TransitionGroup, CSSTransition} from "react-transition-group"
 import * as React from "react"
 import styles from "./flash_cards.module.css"
 
+export function CardActions({children, onSkip}) {
+  return <div className={styles.card_actions}>
+    {children}
+    <button type="button" className={styles.skip} onClick={onSkip}>Skip</button>
+  </div>
+}
+
 export class CardHolder extends React.Component {
   render() {
     // render nothing if no card is provided

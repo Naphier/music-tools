@@ -1,5 +1,5 @@
 
-import {CardHolder} from "st/components/flash_cards/common"
+import {CardActions, CardHolder} from "st/components/flash_cards/common"
 
 import * as React from "react"
 import classNames from "classnames"
@@ -9,18 +9,16 @@ import * as types from "prop-types"
 
 import flashCardStyles from "st/components/flash_cards/flash_cards.module.css"
 import staffStyles from "st/components/staff.module.css"
-import settingsPanelStyles from "st/components/settings_panel.module.css"
 
 import NoteList from "st/note_list"
 
 import {KeySignature} from "st/music"
-import {ChordGenerator, MultiKeyChordGenerator} from "st/chord_generators"
+import {ChordGenerator} from "st/chord_generators"
 
-import {GStaff, FStaff, GrandStaff, ChordStaff} from "st/components/staves"
+import {GStaff} from "st/components/staves"
 
 export default class ChordIdentificationExercise extends React.PureComponent {
   static exerciseName = "Chord Identification"
-  static exerciseId = "chord_identification"
 
   static notes = ["C", "D", "E", "F", "G", "A", "B"]
   static chordTypes = ["M", "m", "dim"]
@@ -41,13 +39,20 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     }
 
     render() {
-      let settings = this.props.currentSettings
+      const {currentSettings: settings, updateSettings} = this.props
+      const signatures = KeySignature.allKeySignatures()
 
       return <>
-        <section className={settingsPanelStyles.settings_group}>
-          <h4>Key signature</h4>
-          <div className={settingsPanelStyles.button_group}>
-            {KeySignature.allKeySignatures().map(ks => {
+        <section className={flashCardStyles.settings_group}>
+          <h4>Key signatures</h4>
+          <div className={flashCardStyles.bulk_actions}>
+            <button type="button" aria-label="Select all key signatures"
+              onClick={() => updateSettings({...settings, keySignatures: Object.fromEntries(signatures.map(({count}) => [count, true]))})}>Select all</button>
+            <button type="button" aria-label="Deselect all key signatures"
+              onClick={() => updateSettings({...settings, keySignatures: {}})}>Deselect all</button>
+          </div>
+          <div className={flashCardStyles.settings_grid}>
+            {signatures.map(ks => {
               let count = "" + ks.count
               return <label key={ks.name()}>
                 <input
@@ -68,7 +73,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
             })}
           </div>
         </section>
-        <section className={settingsPanelStyles.settings_group}>
+        <section className={flashCardStyles.settings_group}>
           <h4>Inversions</h4>
           <label>
             <input
@@ -110,12 +115,12 @@ export default class ChordIdentificationExercise extends React.PureComponent {
 
   render() {
     let card = this.state.currentCard
-    let errorMessage = card ? null : <strong className={flashCardStyles.no_cards_error}>Please enable some cards from settings</strong>
+    let errorMessage = card ? null : <p className={flashCardStyles.no_cards_error} role="status">Select at least one key signature in Settings.</p>
 
     return <div className={classNames(flashCardStyles.chord_identification_exercise, "flash_card_exercise")}>
       {errorMessage}
       <CardHolder>{this.renderCurrentCard()}</CardHolder>
-      {this.renderCardOptions()}
+      {card && <CardActions onSkip={() => this.setState(this.generateNext())}>{this.renderCardOptions()}</CardActions>}
     </div>
   }
 
@@ -125,14 +130,13 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     )
 
     let notes = 3
-    let keySignature = sigs[this.rand.int() % sigs.length]
-
-    if (!keySignature) {
+    if (!sigs.length) {
       return {
         currentCard: null
       }
     }
 
+    const keySignature = sigs[this.rand.int() % sigs.length]
     if (!this.generators) {
       this.generators = {}
     }
@@ -181,7 +185,8 @@ export default class ChordIdentificationExercise extends React.PureComponent {
           keySignature={card.keySignature}
           noteWidth={100}
           noteShaking={false}
-          scale={0.8}
+          keySignatureSpacing={14}
+          scale={0.7}
         />
       </div>
     </div>
@@ -231,7 +236,8 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       options.push(
         <button
           key={`${partialAnswer.length} back`}
-          className="outline back_btn"
+          type="button"
+          className="outline"
           onClick={e => {
             let newAnswer = [...partialAnswer]
             newAnswer.pop()
@@ -239,7 +245,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
               partialAnswer: newAnswer
             })
           }}
-        >◀ Back</button>
+        >Back</button>
       )
     }
 
@@ -256,7 +262,6 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     let card = this.state.currentCard
 
     let cardAnswer = `${card.chord.root}${card.chord.chordShapeName()}`
-    console.log("checking answer", answer, "expected", cardAnswer)
 
     if (cardAnswer == answer) {
       this.setState(this.generateNext())
