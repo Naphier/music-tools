@@ -4,6 +4,9 @@
 
     box-sizing: border-box;
     container-type: inline-size;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
     user-select: none;
 
     position: absolute;
@@ -26,10 +29,14 @@
     .key {
         position: absolute;
         top: 0;
+        cursor: pointer;
+        -webkit-user-select: none;
+        user-select: none;
         left: calc(var(--white-key-width) * var(--key-position));
 
         &.labeled::before {
-            content: attr(data-note);
+            content: attr(data-key-label);
+            pointer-events: none;
             position: absolute;
             bottom: 20%;
             left: 0;

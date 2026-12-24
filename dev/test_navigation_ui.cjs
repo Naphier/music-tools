@@ -66,7 +66,7 @@ async function main() {
       ['mobile-dark', {width: 390, height: 844}, 'dark', true],
       ['mobile-light', {width: 390, height: 844}, 'light', true],
     ]) {
-      const context = await browser.newContext({viewport, colorScheme: theme})
+      const context = await browser.newContext({viewport, colorScheme: theme, hasTouch: viewport.width < 761})
       await context.addInitScript(() => localStorage.setItem('napland:theme', 'system'))
       if (signedIn) await context.addCookies([{name: 'signedIn', value: '1', url: base}])
       const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message))
@@ -140,7 +140,7 @@ async function main() {
         assert.equal(await control.evaluate(element => getComputedStyle(element).borderTopWidth), '0px')
         assert.notEqual(await control.evaluate(element => getComputedStyle(element).backgroundImage), 'none')
       }
-      await scalePicker.fill('minor pent')
+      await scalePicker.fill('PENT minor')
       const filtered = page.getByRole('option', {name: 'Minor pentatonic', exact: true})
       await filtered.waitFor()
       assert.equal(await page.getByRole('listbox').getByRole('option').count(), 1)
@@ -167,6 +167,78 @@ async function main() {
       await assertKeyboardFits(piano, '[role="img"]', 25)
       assert.equal((await piano.getByRole('img').nth(0).boundingBox()).height, 312.5)
       assert.equal((await piano.getByRole('img').nth(1).boundingBox()).height, 195.3125)
+      // Observe the real Web Audio output without changing its path to the speakers.
+      await page.evaluate(() => {
+        const nativeConnect = AudioNode.prototype.connect
+        AudioNode.prototype.connect = function(destination, ...args) {
+          if (this instanceof DynamicsCompressorNode && destination === this.context.destination) {
+            window.pianoMeter = this.context.createAnalyser()
+            nativeConnect.call(this, window.pianoMeter)
+          }
+          return nativeConnect.call(this, destination, ...args)
+        }
+      })
+      await toolRail.getByRole('link', {name: 'Piano Synthesizer', exact: true}).click()
+      await page.waitForURL(base + '/piano-synth')
+      const voice = page.getByRole('combobox', {name: 'Voice', exact: true})
+      await voice.waitFor()
+      assert.equal(await voice.inputValue(), 'Grand Piano')
+      await voice.fill('unavailable')
+      await page.getByRole('status').filter({hasText: 'No matching voices'}).waitFor()
+      await voice.fill('LEAD square')
+      const voiceResult = page.getByRole('option', {name: 'Square Lead', exact: true})
+      await voiceResult.waitFor()
+      assert.equal(await page.getByRole('listbox').getByRole('option').count(), 1)
+      await page.screenshot({path: path.join(out, name + '-synth-search.png')})
+      if (viewport.width < 761) await voiceResult.tap()
+      else await voice.press('Enter')
+      assert.equal(await voice.inputValue(), 'Square Lead')
+      assert.equal(await page.evaluate(() => typeof window.pianoMeter), 'undefined', 'search does not play any notes')
+
+      const synthKeyboard = page.getByRole('group', {name: 'Piano keyboard, C3 to C5'})
+      const c = synthKeyboard.locator('[data-key-label="C3"]')
+      await assertKeyboardFits(synthKeyboard, '[data-note]', 25)
+      assert.equal(await c.evaluate(key => getComputedStyle(key, '::before').userSelect), 'none')
+      assert.equal(await synthKeyboard.evaluate(keyboard => getComputedStyle(keyboard).touchAction), 'none')
+      await page.screenshot({path: path.join(out, name + '-synth.png')})
+      const audioIsPlaying = async playing => page.waitForFunction(expected => {
+        if (!window.pianoMeter) return false
+        const signal = new Float32Array(window.pianoMeter.fftSize)
+        window.pianoMeter.getFloatTimeDomainData(signal)
+        return signal.some(sample => Math.abs(sample) > .005) === expected
+      }, playing, {timeout: 4000})
+
+      if (viewport.width < 761) {
+        const session = await context.newCDPSession(page)
+        const e = synthKeyboard.locator('[data-key-label="E3"]')
+        const boxes = await Promise.all([c.boundingBox(), e.boundingBox()])
+        const touches = boxes.map((box, id) => ({id, x: box.x + box.width / 2, y: box.y + box.height * .85}))
+        await session.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: touches})
+        await audioIsPlaying(true)
+        assert.match(await c.getAttribute('class'), /keyboard_active/)
+        assert.match(await e.getAttribute('class'), /keyboard_active/)
+        assert.equal(await page.evaluate(() => getSelection().toString()), '')
+        await session.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []})
+        await audioIsPlaying(false)
+        await session.detach()
+      } else {
+        await synthKeyboard.focus()
+        await page.keyboard.down('z')
+        await audioIsPlaying(true)
+        assert.match(await c.getAttribute('class'), /keyboard_active/)
+        await page.keyboard.up('z')
+        await audioIsPlaying(false)
+        const box = await c.boundingBox()
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height * .85)
+        await page.mouse.down()
+        await audioIsPlaying(true)
+        await page.mouse.move(box.x - 4, box.y + box.height + 4)
+        await page.mouse.up()
+        await audioIsPlaying(false)
+      }
+      assert.doesNotMatch(await c.getAttribute('class'), /keyboard_active/)
+      await scalesLink.click()
+      await page.waitForFunction(() => window.pianoMeter.context.state === 'closed')
       if (signedIn) {
         await page.goto(base + '/')
         const saved = page.waitForResponse(response => response.url().endsWith('/trainer-preferences.json'))
@@ -440,7 +512,7 @@ async function main() {
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
     assert.deepEqual(errors, [])
-    console.log('Browser review passed: desktop/mobile, light/dark, signed-in/out, navigation rail, theme choices, scale search, piano heights, preference sync, and login return flow.')
+    console.log('Browser review passed: desktop/mobile, light/dark, signed-in/out, navigation rail, theme choices, scale search, synth search and audio release, piano heights, preference sync, and login return flow.')
   } finally {
     if (browser) await browser.close()
     await new Promise(resolve => server.close(resolve))

@@ -16,6 +16,9 @@ export default class Keyboard extends React.PureComponent {
     upper: types.oneOfType([types.string, types.number]),
     heldNotes: types.object,
     className: types.string,
+    ariaLabel: types.string,
+    standardOctaves: types.bool,
+    typingRoot: types.string,
   }
 
   defaultLower = "C5"
@@ -23,16 +26,8 @@ export default class Keyboard extends React.PureComponent {
 
   constructor(props) {
     super(props);
-    this.state = {
-      // used for showing :active effect on keys when using touch device
-      activeNotes: {}
-    }
-    this.heldKeyboardKeys = {}
-    this.activeTouches = {}
-
-    this.onMouseDown = this.onMouseDown.bind(this)
-    this.onTouchStart = this.onTouchStart.bind(this)
-    this.onTouchEnd = this.onTouchEnd.bind(this)
+    this.state = {activeNotes: {}}
+    this.inputs = new Map()
   }
 
   isBlack(pitch) {
@@ -45,40 +40,60 @@ export default class Keyboard extends React.PureComponent {
 
   componentDidMount() {
     this.downListener = event => {
-      if (event.shiftKey || event.altKey || event.ctrlKey) {
-        return
-      }
-
-      if (event.target.matches("input, button, textarea, select")) {
-        return
-      }
+      if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.repeat ||
+        event.target.closest?.("input, button, textarea, select, [contenteditable], dialog") ||
+        document.querySelector("dialog[open]")) return
 
       const key = keyCodeToChar(event.keyCode)
-      const note = noteForKey("C5", key)
-
-      if (note && !this.heldKeyboardKeys[note]) {
-        this.heldKeyboardKeys[note] = true
-        this.triggerNoteDown(note)
+      const note = noteForKey(this.props.typingRoot || "C5", key)
+      if (!note) return
+      if (this.props.typingRoot) {
+        const [lower, upper] = this.pitchRange()
+        const pitch = parseNote(note)
+        if (pitch < lower || pitch > upper) return
       }
+      this.pressInput(key, note)
     }
 
-    this.upListener = event => {
-      const key = keyCodeToChar(event.keyCode)
-      const note = noteForKey("C5", key)
-
-      if (note && this.heldKeyboardKeys[note]) {
-        this.heldKeyboardKeys[note] = false
-        this.triggerNoteUp(note)
-      }
-    }
-
+    this.upListener = event => this.releaseInput(keyCodeToChar(event.keyCode))
     window.addEventListener("keydown", this.downListener)
     window.addEventListener("keyup", this.upListener)
+    window.addEventListener("blur", this.releaseAll)
   }
 
   componentWillUnmount() {
     window.removeEventListener("keydown", this.downListener)
     window.removeEventListener("keyup", this.upListener)
+    window.removeEventListener("blur", this.releaseAll)
+    for (const note of new Set(this.inputs.values())) {
+      this.props.midiOutput?.noteOff(parseNote(note), 100)
+    }
+  }
+
+  pressInput(id, note) {
+    if (this.inputs.has(id)) return
+    const alreadyHeld = [...this.inputs.values()].includes(note)
+    this.inputs.set(id, note)
+    if (alreadyHeld) return
+    this.setState(state => ({activeNotes: {...state.activeNotes, [note]: true}}))
+    this.triggerNoteDown(note)
+  }
+
+  releaseInput(id) {
+    const note = this.inputs.get(id)
+    if (!note) return
+    this.inputs.delete(id)
+    if ([...this.inputs.values()].includes(note)) return
+    this.setState(state => {
+      const activeNotes = {...state.activeNotes}
+      delete activeNotes[note]
+      return {activeNotes}
+    })
+    this.triggerNoteUp(note)
+  }
+
+  releaseAll = () => {
+    for (const id of this.inputs.keys()) this.releaseInput(id)
   }
 
   triggerNoteDown(note) {
@@ -101,71 +116,24 @@ export default class Keyboard extends React.PureComponent {
     }
   }
 
-  onTouchStart(e) {
-    let note = e.target.dataset.note;
-
-    this.setState((s) => ({
-      activeNotes: Object.assign({}, s.activeNotes, { [note]: true })
-    }))
-
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      let touch = e.changedTouches[i]
-      this.activeTouches[note] = touch.identifier
-    }
-
-    this.triggerNoteDown(note)
+  onPointerDown = event => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const key = event.currentTarget
+    key.setPointerCapture(event.pointerId)
+    this.pressInput(event.pointerId, key.dataset.note)
   }
 
-  onTouchEnd(e) {
-    e.preventDefault()
+  onPointerEnd = event => this.releaseInput(event.pointerId)
 
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      let touch = e.changedTouches[i]
-      for (let [note, tid] of Object.entries(this.activeTouches)) {
-        if (tid == touch.identifier) {
-          delete this.activeTouches[note]
-
-          this.setState((s) => {
-            let activeNotes = Object.assign({}, s.activeNotes)
-            delete activeNotes[note]
-            return { activeNotes }
-          })
-
-          this.triggerNoteUp(note)
-        }
-      }
-    }
-  }
-
-  onMouseDown(e) {
-    e.preventDefault();
-    let note = e.target.dataset.note;
-    this.triggerNoteDown(note)
-
-    if (this.props.onKeyUp) {
-      let onUp = e => {
-        e.preventDefault();
-        this.triggerNoteUp(note)
-
-        document.removeEventListener("mouseup", onUp);
-      }
-
-      document.addEventListener("mouseup", onUp);
-    }
+  pitchRange() {
+    return [this.props.lower ?? this.defaultLower, this.props.upper ?? this.defaultUpper]
+      .map(note => typeof note === "string" ? parseNote(note) : note)
   }
 
   render() {
     let keys = [];
-    let lower = this.props.lower || this.defaultLower;
-    let upper = this.props.upper || this.defaultUpper;
-
-    if (typeof lower == "string") {
-      lower = parseNote(lower);
-    }
-
-    if (typeof upper == "string") {
-      upper = parseNote(upper);
-    }
+    const [lower, upper] = this.pitchRange()
 
     if (lower >= upper) {
       throw "lower must be less than upper for keyboard";
@@ -188,16 +156,22 @@ export default class Keyboard extends React.PureComponent {
 
       keys.push(<div key={pitch}
         style={{"--key-position": black ? position - BLACK_KEY_RATIO / 2 : position}}
-        onMouseDown={this.onMouseDown}
-        onTouchStart={this.onTouchStart}
-        onTouchEnd={this.onTouchEnd}
+        onPointerDown={this.onPointerDown}
+        onPointerUp={this.onPointerEnd}
+        onPointerCancel={this.onPointerEnd}
+        onLostPointerCapture={this.onPointerEnd}
         data-note={name}
+        data-key-label={this.props.standardOctaves ? noteName(pitch - 12) : name}
         className={classes} />)
       if (!black) position += 1
     }
 
     const widthUnits = position + (this.isBlack(upper) ? BLACK_KEY_RATIO / 2 : 0)
     return <div className={classNames(styles.keyboard, "keyboard", this.props.className)}
+      onContextMenu={event => event.preventDefault()}
+      aria-label={this.props.ariaLabel}
+      role={this.props.ariaLabel ? "group" : undefined}
+      tabIndex={this.props.ariaLabel ? 0 : undefined}
       style={{"--keyboard-units": widthUnits, "--black-key-ratio": BLACK_KEY_RATIO}}>{keys}</div>
   }
 

@@ -1,0 +1,24 @@
+.panel {
+    display: grid;
+    gap: var(--panel-gap);
+}
+.voice {
+    width: min(100%, 260px);
+    display: grid;
+    gap: 4px;
+}
+.panel .keyboard {
+    position: relative;
+    inset: auto;
+    height: clamp(165px, 25vw, 290px);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-panel);
+}
+.shortcuts {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+@media (pointer: coarse) {
+    .shortcuts { display: none; }
+}
