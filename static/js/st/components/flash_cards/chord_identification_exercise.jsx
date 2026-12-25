@@ -12,7 +12,7 @@ import staffStyles from "st/components/staff.module.css"
 
 import NoteList from "st/note_list"
 
-import {KeySignature} from "st/music"
+import {KeySignature, parseNote} from "st/music"
 import {ChordGenerator} from "st/chord_generators"
 
 import ChordDiagram from "st/components/chord_diagram"
@@ -23,7 +23,11 @@ export default class ChordIdentificationExercise extends React.PureComponent {
   static exerciseName = "Chord Identification"
 
   static notes = ["C", "D", "E", "F", "G", "A", "B"]
-  static chordTypes = ["M", "m", "dim"]
+  static chordTypes = [
+    {value: "M", label: "Maj", accessibleName: "Major"},
+    {value: "m", label: "Min", accessibleName: "Minor"},
+    {value: "dim", label: "Dim", accessibleName: "Diminished"},
+  ]
 
   static propTypes = {
     settings: types.object.isRequired,
@@ -177,6 +181,11 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     }
 
     const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
+    // The chord generator returns pitches, while the staff needs the key's
+    // actual spelling (for example, C-flat in G-flat major).
+    const spelledNotes = new Map(card.keySignature.defaultScale().getRange(card.octave - 1, 21)
+      .map(note => [parseNote(note), note]))
+    const writtenNotes = notes.map(note => spelledNotes.get(parseNote(note)) ?? note)
     const [voicing] = this.props.guitar
       ? guitarChordVoicings(notes.map(note => note.replace(/\d+$/, "")), 1)
       : []
@@ -187,7 +196,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       })}>
         {voicing ? <ChordDiagram frets={voicing.frets} fingers={voicing.fingers} quiz /> : <GStaff
           heldNotes={{}}
-          notes={new NoteList([notes])}
+          notes={new NoteList([writtenNotes])}
           keySignature={card.keySignature}
           noteWidth={100}
           noteShaking={false}
@@ -215,7 +224,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
 
     let partialAnswer = this.state.partialAnswer || []
 
-    let isCompleteAnswer = v => this.constructor.chordTypes.some(t => v.endsWith(t))
+    let isCompleteAnswer = v => this.constructor.chordTypes.some(({value}) => v.endsWith(value))
 
     let options = levels[partialAnswer.length].map(value => {
       let displayLabel = typeof value == "string" ? value : value.label
@@ -227,6 +236,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       return <button
         key={`${partialAnswer.length}-${pushValue}`}
         type="button"
+        aria-label={value.accessibleName}
         disabled={this.state.cardMistakes && this.state.cardMistakes[newAnswerStr]}
         onClick={e => {
           if (isCompleteAnswer(newAnswerStr)) {
@@ -269,9 +279,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
 
     const shape = card.chord.chordShapeName()
     const [, root, quality] = answer.match(/^([A-G][#b]?)(M|m|dim)$/) || []
-    const correctRoot = this.props.guitar && root
-      ? noteClass(root) === noteClass(card.chord.root)
-      : root === card.chord.root
+    const correctRoot = root && noteClass(root) === noteClass(card.chord.root)
 
     if (correctRoot && quality === shape) {
       this.setState(this.generateNext())

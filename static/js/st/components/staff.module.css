@@ -236,13 +236,14 @@
             top: 0;
             left: 120px;
             height: 20%;
-            transform: translate(0, -47%);
+            transform: translateY(-50%);
             transition: 0.1s ease transform;
 
             &.whole_note {
             }
 
             .primary {
+                display: block;
                 height: 100%;
             }
 
@@ -252,7 +253,7 @@
 
             &.held {
                 opacity: 0.2;
-                transform: scale3d(1.1, 1.1, 1) translate(0, -47%);
+                transform: scale3d(1.1, 1.1, 1) translateY(-50%);
             }
 
             &.outside {
