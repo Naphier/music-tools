@@ -363,6 +363,7 @@ async function main() {
     assert.notEqual(cardStyle[1], 'none')
     await studioPage.screenshot({path: path.join(out, 'flash-card-note-math.png')})
     const settingsButton = studioPage.getByRole('button', {name: 'Settings', exact: true})
+    assert.equal(await settingsButton.locator('svg path').getAttribute('transform'), null)
     const flashSettings = studioPage.getByRole('dialog', {name: 'Settings'})
     await settingsButton.click()
     await flashSettings.getByRole('checkbox', {name: 'Virtual MIDI Keyboard'}).check()
@@ -397,6 +398,52 @@ async function main() {
     assert.ok(notation.every(right => right <= cardBounds.x + cardBounds.width))
     assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await studioPage.screenshot({path: path.join(out, 'flash-card-chord-mobile.png')})
+    const staffNotes = card.locator('[data-midi-note]')
+    async function findStaffCard(noteNames) {
+      for (let attempt = 0; attempt < 24; attempt++) {
+        await skipCard(7)
+        const notes = await staffNotes.evaluateAll(elements => elements.map(note => note.dataset.note.replace(/\d+$/, '')))
+        if (notes.join(',') === noteNames.join(',')) return
+      }
+      assert.fail(`Expected the staff to spell ${noteNames.join(', ')}`)
+    }
+
+    async function checkStaffAlignment() {
+      await staffNotes.locator('img[class*="primary"]').evaluateAll(images => Promise.all(images.map(img => img.decode())))
+      const geometry = await card.evaluate(prompt => {
+        const staff = prompt.querySelector('[class*="g_staff"]')
+        const staffBox = staff.getBoundingClientRect()
+        const cardBox = prompt.getBoundingClientRect()
+        const ledgerNumbers = [...staff.querySelectorAll('[class*="ledger_line"]')].map(line => {
+          const box = line.getBoundingClientRect()
+          return Math.round((box.top + box.height / 2 - staffBox.top) * 8 / staffBox.height)
+        })
+        const noteGeometry = [...staff.querySelectorAll('[data-midi-note]')].map(note => {
+          const [, letter, octave] = note.dataset.note.match(/^([A-G])[b#]?(\d+)$/)
+          const step = 45 - (Number(octave) * 7 + 'CDEFGAB'.indexOf(letter))
+          const box = note.querySelector('img').getBoundingClientRect()
+          const centerError = box.top + box.height / 2 - (staffBox.top + step * staffBox.height / 8)
+          return {step, centerError, fitsCard: box.top >= cardBox.top && box.bottom <= cardBox.bottom}
+        })
+        return {ledgerNumbers, noteGeometry}
+      })
+      const expectedLedgers = new Set()
+      for (const note of geometry.noteGeometry) {
+        assert.ok(Math.abs(note.centerError) < 1.5, 'notehead center is aligned with its written pitch')
+        assert.ok(note.fitsCard, 'notehead stays inside the card')
+        for (let step = -2; step >= note.step; step -= 2) expectedLedgers.add(step)
+        for (let step = 10; step <= note.step; step += 2) expectedLedgers.add(step)
+      }
+      assert.deepEqual(new Set(geometry.ledgerNumbers), expectedLedgers)
+    }
+
+    await findStaffCard(['Cb', 'Eb', 'Gb'])
+    await checkStaffAlignment()
+    const beforeFlat = await card.elementHandle()
+    await studioPage.getByRole('button', {name: 'B', exact: true}).click()
+    await studioPage.getByRole('button', {name: 'Major', exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeFlat)
+
     // Use C major to give both ledger directions consistent coverage. Root
     // position supplies C5, and inversions reach A6 and higher.
     await settingsButton.click()
@@ -418,11 +465,29 @@ async function main() {
         }), side)
         if (!lines.length) continue
         assert.ok(lines.every(line => line.width > 0 && line.height > 0 && line.fitsCard), `ledger lines ${side} the staff are visible inside the card`)
+        await checkStaffAlignment()
         await studioPage.screenshot({path: path.join(out, `flash-card-ledger-${side}.png`)})
+        await studioPage.setViewportSize({width: 1280, height: 850})
+        await checkStaffAlignment()
+        await studioPage.screenshot({path: path.join(out, `flash-card-ledger-${side}-desktop.png`)})
+        await studioPage.setViewportSize({width: 390, height: 844})
         return
       }
       assert.fail(`Expected a ledger line ${side} the staff`)
     }
+
+    await findStaffCard(['D', 'F', 'A'])
+    await studioPage.setViewportSize({width: 1280, height: 850})
+    await checkStaffAlignment()
+    await studioPage.screenshot({path: path.join(out, 'flash-card-d-minor-desktop.png')})
+    const beforeMinor = await card.elementHandle()
+    await studioPage.getByRole('button', {name: 'D', exact: true}).click()
+    await studioPage.getByRole('button', {name: 'Major', exact: true}).click()
+    assert.ok(await beforeMinor.evaluate(previous => previous.isConnected), 'wrong quality stays on the same chord')
+    await studioPage.getByRole('button', {name: 'D', exact: true}).click()
+    await studioPage.getByRole('button', {name: 'Minor', exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeMinor)
+    await studioPage.setViewportSize({width: 390, height: 844})
 
     await checkLedgerLines('below')
     await settingsButton.click()
@@ -451,7 +516,7 @@ async function main() {
     const beforeChord = await card.elementHandle()
     await studioPage.getByRole('button', {name: rootName[0], exact: true}).click()
     if (rootName.endsWith('#')) await studioPage.getByRole('button', {name: '♯', exact: true}).click()
-    await studioPage.getByRole('button', {name: quality, exact: true}).click()
+    await studioPage.getByRole('button', {name: {M: 'Major', m: 'Minor', dim: 'Diminished'}[quality], exact: true}).click()
     await studioPage.waitForFunction(previous => !previous.isConnected, beforeChord)
 
     await exercise.selectOption('note-math')
