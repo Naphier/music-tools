@@ -76,6 +76,7 @@ export function ActionIcon({name, size = 20}) {
     play: <path fill="currentColor" stroke="none" d="M7 4v16l14-8z"/>,
     stop: <rect fill="currentColor" stroke="none" x="5" y="5" width="14" height="14" rx="1"/>,
     volume: <path d="M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8M18 4a11 11 0 0 1 0 16"/>,
+    volumeMuted: <path d="M11 4 6 8H3v8h3l5 4zM16 9l6 6m0-6-6 6"/>,
     copy: <><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></>,
     sheet: <path d="M14 3H4v18h16V9l-6-6ZM14 3v6h6M8 15h8M12 11v8"/>,
   }

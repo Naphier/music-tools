@@ -7,6 +7,11 @@
         select { min-width: 0; font-size: 14px; }
     }
 
+    .mute_button[aria-pressed="true"] {
+        color: var(--accent-text);
+        background: var(--accent-surface);
+    }
+
     .card_holder {
         text-align: center;
         margin: 24px 0 0;
