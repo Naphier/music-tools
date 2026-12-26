@@ -2,7 +2,9 @@ import * as React from "react"
 import {useNavigate, useSearchParams} from "react-router-dom"
 
 import PianoSynth from "st/piano_synth"
+import {readConfig, writeConfig} from "st/config"
 import {setTitle} from "st/globals"
+import {ActionIcon} from "st/components/control_icons"
 import ToolOptions from "st/components/tool_options"
 import ui from "st/components/ui.module.css"
 import styles from "st/components/flash_cards/flash_cards.module.css"
@@ -13,6 +15,7 @@ const exercises = {
   "note-math": NoteMathExercise,
   "chord-identification": ChordIdentificationExercise,
 }
+const mutePreference = "napland:flash-cards:muted"
 
 export default function FlashCardPage({mode = "note-math"}) {
   const navigate = useNavigate()
@@ -27,6 +30,7 @@ export default function FlashCardPage({mode = "note-math"}) {
   const instrument = guitar ? "guitar" : piano ? "piano" : ""
 
   const [audio] = React.useState(() => new PianoSynth())
+  const [muted, setMuted] = React.useState(() => readConfig(mutePreference) === true)
   React.useEffect(() => {
     setTitle("Flash Cards")
     return () => audio.dispose()
@@ -34,8 +38,16 @@ export default function FlashCardPage({mode = "note-math"}) {
   React.useEffect(() => () => audio.stopPhrase(), [audio, instrument])
 
   function playAnswer(groups) {
+    if (muted) return
     // Browser audio availability should never interrupt grading or navigation.
     audio.playPhrase(groups).catch(() => {})
+  }
+
+  function toggleMute() {
+    const next = !muted
+    if (next) audio.stopPhrase()
+    setMuted(next)
+    writeConfig(mutePreference, next)
   }
 
   return <main className={`${ui.tool_page} ${styles.flash_card_page}`}>
@@ -48,6 +60,10 @@ export default function FlashCardPage({mode = "note-math"}) {
       <ToolOptions title="Settings">
         <ExerciseOptions currentSettings={settings} updateSettings={setSettings} />
       </ToolOptions>
+      <button type="button" className={`${ui.icon_button} ${styles.mute_button}`} aria-label="Mute answer audio"
+        aria-pressed={muted} title={muted ? "Unmute answer audio" : "Mute answer audio"} onClick={toggleMute}>
+        <ActionIcon name={muted ? "volumeMuted" : "volume"} />
+      </button>
       <select aria-label="Flash card instrument" value={instrument}
         onChange={event => setSearchParams(params => {
           const next = new URLSearchParams(params)

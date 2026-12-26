@@ -342,6 +342,7 @@ async function main() {
     await studioPage.goto(base + '/flash-cards/note-math')
     await studioPage.evaluate(() => {
       window.cardNotes = []
+      window.cancelledCardNotes = 0
       const {start, stop} = OscillatorNode.prototype
       const notes = new WeakMap()
       OscillatorNode.prototype.start = function(time) {
@@ -352,6 +353,7 @@ async function main() {
       }
       OscillatorNode.prototype.stop = function(time) {
         if (time !== undefined) notes.get(this).end = time
+        else window.cancelledCardNotes++
         return stop.call(this, time)
       }
     })
@@ -369,6 +371,7 @@ async function main() {
     }
     const exercise = studioPage.getByRole('combobox', {name: 'Flash card exercise'})
     const instrument = studioPage.getByRole('combobox', {name: 'Flash card instrument'})
+    const muteAudio = studioPage.getByRole('button', {name: 'Mute answer audio', exact: true})
     const card = studioPage.locator('[class*="card_row"] > div').first()
     const skip = studioPage.getByRole('button', {name: 'Skip', exact: true})
     const answers = studioPage.locator('[class*="card_options"] > button')
@@ -385,9 +388,22 @@ async function main() {
     await checkPlayback([])
     const semitones = intervalSteps[(await card.innerText()).match(/^(\d) of D/)[1]]
     const previousNoteCard = await card.elementHandle()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'false')
     await answers.nth((2 + semitones) % 12).click()
     await checkPlayback([62, 62 + semitones], true)
+    await muteAudio.click()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'true')
+    assert.equal(await studioPage.evaluate(() => window.cancelledCardNotes), 2, 'muting cancels playing and queued notes')
     await studioPage.waitForFunction(previous => !previous.isConnected, previousNoteCard)
+    const mutedCard = await card.elementHandle()
+    const mutedInterval = intervalSteps[(await card.innerText()).match(/^(d) of D/)[1]]
+    await answers.nth((2 + mutedInterval) % 12).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, mutedCard)
+    await checkPlayback([])
+    await studioPage.setViewportSize({width: 390, height: 844})
+    await studioPage.screenshot({path: path.join(out, 'flash-card-muted-mobile.png')})
+    await studioPage.setViewportSize({width: 1280, height: 850})
+    await muteAudio.click()
     const noteMathWidth = (await answerWidths())[0]
     const cardStyle = await card.evaluate(element => {
       const style = getComputedStyle(element)
@@ -435,10 +451,12 @@ async function main() {
     await checkPlayback([])
     await studioPage.setViewportSize({width: 1280, height: 850})
 
+    await muteAudio.click()
     await exercise.selectOption('chord-identification')
     await studioPage.waitForURL(base + '/flash-cards/chord-identification?instrument=piano')
     const pianoPrompt = card.getByRole('group', {name: /Two-octave piano/})
     await pianoPrompt.waitFor()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'true', 'mute follows the exercise switch')
     await instrument.selectOption('')
     await studioPage.waitForURL(base + '/flash-cards/chord-identification')
     await answers.first().click()
@@ -511,7 +529,8 @@ async function main() {
     await studioPage.getByRole('button', {name: 'B', exact: true}).click()
     await studioPage.getByRole('button', {name: 'Major', exact: true}).click()
     await studioPage.waitForFunction(previous => !previous.isConnected, beforeFlat)
-    await checkPlayback([59, 63, 66])
+    await checkPlayback([])
+    await muteAudio.click()
 
     // Use C major to give both ledger directions consistent coverage. Root
     // position supplies C5, and inversions reach A6 and higher.
@@ -650,6 +669,9 @@ async function main() {
     await studioPage.goto(base + '/flash-cards/chord-identification?instrument=piano')
     await pianoPrompt.waitFor()
     assert.equal(await instrument.inputValue(), 'piano')
+    await muteAudio.click()
+    await studioPage.reload()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'true', 'the browser remembers mute on reload')
     await studio.close()
 
     const context = await browser.newContext({viewport: {width: 1280, height: 900}})
