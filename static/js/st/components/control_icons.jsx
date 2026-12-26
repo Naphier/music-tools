@@ -52,6 +52,7 @@ export function ActionIcon({name, size = 20}) {
     ear: <path d="M6 9a6 6 0 1 1 12 0c0 5-5 5-5 9a3 3 0 0 1-6 0m2-9a3 3 0 1 1 6 0c0 2-3 3-3 5"/>,
     cards: <><rect x="6" y="6" width="14" height="15" rx="2"/><path d="M16 3H5a2 2 0 0 0-2 2v12m7-6h6m-6 4h6"/></>,
     grid: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></>,
+    tab: <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-5 2v4" strokeWidth="3"/></>,
     frets: <path d="M3 7h18M3 12h18M3 17h18M6 5v14m6-14v14m6-14v14"/>,
     book: <path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1v15"/>,
     plug: <path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0V8m6 10v3"/>,
