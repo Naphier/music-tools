@@ -16,48 +16,83 @@ export const PIANO_VOICES = Object.entries(voices).map(([value, voice]) => ({val
 export default class PianoSynth {
   notes = new Map()
   waves = new Map()
+  phrase = 0
+  phraseNodes = new Set()
 
   async noteOn(pitch, voiceId) {
     this.noteOff(pitch)
     const request = {}
     this.notes.set(pitch, request)
     try {
-      if (!this.context) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext
-        if (!AudioContext) throw new Error("Web Audio is unavailable")
-        this.context = new AudioContext()
-        this.output = this.context.createDynamicsCompressor()
-        this.output.connect(this.context.destination)
-      }
-      const context = this.context
-      if (context.state !== "running") await context.resume()
+      const context = await this.ready()
       if (this.notes.get(pitch) !== request) return
-
-      const {harmonics, attack, decay, sustain, release} = voices[voiceId]
-      if (!this.waves.has(voiceId)) {
-        const imaginary = Float32Array.of(0, ...harmonics)
-        this.waves.set(voiceId, context.createPeriodicWave(new Float32Array(imaginary.length), imaginary))
-      }
-      const {currentTime: now} = context
-      const key = context.createOscillator()
-      const envelope = context.createGain()
-      key.setPeriodicWave(this.waves.get(voiceId))
-      key.frequency.value = 440 * 2 ** ((pitch - 69) / 12)
-      key.connect(envelope).connect(this.output)
-      envelope.gain.setValueAtTime(0, now)
-      envelope.gain.linearRampToValueAtTime(.15, now + attack)
-      envelope.gain.exponentialRampToValueAtTime(.15 * sustain, now + attack + decay)
-      key.onended = () => {
-        key.disconnect()
-        envelope.disconnect()
-      }
-      Object.assign(request, {key, envelope, release})
-      key.start(now)
+      Object.assign(request, this.startVoice(pitch, voiceId, context.currentTime))
     } catch (error) {
       if (this.notes.get(pitch) !== request) return
       this.notes.delete(pitch)
       throw error
     }
+  }
+
+  async ready() {
+    if (!this.context) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext
+      if (!AudioContext) throw new Error("Web Audio is unavailable")
+      this.context = new AudioContext()
+      this.output = this.context.createDynamicsCompressor()
+      this.output.connect(this.context.destination)
+    }
+    const context = this.context
+    if (context.state !== "running") await context.resume()
+    return context
+  }
+
+  startVoice(pitch, voiceId, start, duration) {
+    const context = this.context
+    const {harmonics, attack, decay, sustain, release} = voices[voiceId]
+    if (!this.waves.has(voiceId)) {
+      const imaginary = Float32Array.of(0, ...harmonics)
+      this.waves.set(voiceId, context.createPeriodicWave(new Float32Array(imaginary.length), imaginary))
+    }
+    const key = context.createOscillator()
+    const envelope = context.createGain()
+    key.setPeriodicWave(this.waves.get(voiceId))
+    key.frequency.value = 440 * 2 ** ((pitch - 69) / 12)
+    key.connect(envelope).connect(this.output)
+    const gain = envelope.gain
+    gain.setValueAtTime(0, start)
+    gain.linearRampToValueAtTime(.15, start + attack)
+    gain.exponentialRampToValueAtTime(.15 * sustain, start + (duration ? Math.min(attack + decay, duration) : attack + decay))
+    key.start(start)
+    if (duration) {
+      gain.setTargetAtTime(0, start + duration, release / 4)
+      key.stop(start + duration + release * 2)
+      this.phraseNodes.add(key)
+    }
+    key.onended = () => {
+      this.phraseNodes.delete(key)
+      key.disconnect()
+      envelope.disconnect()
+    }
+    return {key, envelope, release}
+  }
+
+  async playPhrase(groups) {
+    this.stopPhrase()
+    const phrase = this.phrase
+    const context = await this.ready()
+    if (phrase !== this.phrase) return
+    const start = context.currentTime + .02
+    const duration = groups.length > 1 ? .26 : .46
+    groups.forEach((pitches, index) => {
+      for (const pitch of pitches) this.startVoice(pitch, "piano", start + index * .36, duration)
+    })
+  }
+
+  stopPhrase() {
+    this.phrase++
+    for (const key of this.phraseNodes) key.stop()
+    this.phraseNodes.clear()
   }
 
   noteOff(pitch) {
@@ -73,6 +108,7 @@ export default class PianoSynth {
   }
 
   dispose() {
+    this.stopPhrase()
     this.notes.clear()
     this.waves.clear()
     this.output?.disconnect()

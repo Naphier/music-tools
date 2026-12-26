@@ -41,6 +41,7 @@ export default class NoteMathExercise extends React.PureComponent {
   static propTypes = {
     settings: types.object.isRequired,
     guitar: types.bool,
+    playAnswer: types.func.isRequired,
   }
 
   static defaultSettings() {
@@ -251,7 +252,7 @@ export default class NoteMathExercise extends React.PureComponent {
       quizRoot={root}
       wrongPitches={this.state.cardMistakes}
       onAnswer={pitch => {
-        if (!this.state.cardMistakes?.[pitch]) this.checkAnswer(pitch)
+        if (!this.state.cardMistakes?.[pitch % 12]) this.checkAnswer(pitch % 12, pitch)
       }}
     />
   }
@@ -357,10 +358,13 @@ export default class NoteMathExercise extends React.PureComponent {
     })
   }
 
-  checkAnswer(answerPitch) {
-    if (!this.state.currentCard) return
+  checkAnswer(answerPitch, guitarPitch) {
+    const card = this.state.currentCard
+    if (!card) return
 
-    if (answerPitch == this.state.currentCard.answerPitch) {
+    if (answerPitch === card.answerPitch) {
+      const rootPitch = guitarPitch === undefined ? 60 + card.rootPitch : OPEN_PITCHES[card.root.string] + card.root.fret
+      this.props.playAnswer([[rootPitch], [guitarPitch ?? rootPitch + card.halfSteps]])
       if (!this.state.cardMistakes) {
         this.state.currentCard.sourceCard.score += 1
         this.normalizeScores()
@@ -369,7 +373,6 @@ export default class NoteMathExercise extends React.PureComponent {
       return
     }
 
-    let card = this.state.currentCard
     let cardNumber = this.state.cardNumber
     if (!this.state.cardMistakes) {
       card.sourceCard.score -= 1

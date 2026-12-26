@@ -53,7 +53,7 @@ export default function GuitarFretboard({frets = Array(6).fill(null), onChange, 
               aria-pressed={onChange ? selected : undefined}
               aria-disabled={wrong || undefined}
               aria-label={quizRoot ? `${location}${selected ? `, root ${quizRoot.label}` : ""}${wrong ? ", incorrect" : ""}` : `${location}, ${note}${tone ? `, degree ${tone.interval}` : ""}${selected ? ", highlighted" : ""}`}
-              onClick={quizRoot ? () => onAnswer(pitch % 12) : onChange ? () => select(string, fret) : undefined}>
+              onClick={quizRoot ? () => onAnswer(pitch) : onChange ? () => select(string, fret) : undefined}>
               <span className={`${selected ? styles.selected_note : styles.note} ${selected && tone?.degree === 1 ? styles.root_note : ""}`}>{quizRoot && (selected || fret !== 0) ? "" : display}</span>
             </Cell>
           })}
