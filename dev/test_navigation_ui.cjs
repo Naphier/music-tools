@@ -342,10 +342,17 @@ async function main() {
     await studioPage.goto(base + '/flash-cards/note-math')
     await studioPage.evaluate(() => {
       window.cardNotes = []
-      const start = OscillatorNode.prototype.start
+      const {start, stop} = OscillatorNode.prototype
+      const notes = new WeakMap()
       OscillatorNode.prototype.start = function(time) {
-        window.cardNotes.push({pitch: Math.round(69 + 12 * Math.log2(this.frequency.value / 440)), time})
+        const note = {pitch: Math.round(69 + 12 * Math.log2(this.frequency.value / 440)), time}
+        notes.set(this, note)
+        window.cardNotes.push(note)
         return start.call(this, time)
+      }
+      OscillatorNode.prototype.stop = function(time) {
+        if (time !== undefined) notes.get(this).end = time
+        return stop.call(this, time)
       }
     })
     const openPitches = [40, 45, 50, 55, 59, 64]
@@ -354,7 +361,10 @@ async function main() {
       if (pitches.length) await studioPage.waitForFunction(count => window.cardNotes.length >= count, pitches.length)
       const played = await studioPage.evaluate(() => window.cardNotes.splice(0))
       assert.deepEqual(played.map(note => note.pitch), pitches)
-      if (sequential) assert.ok(played[1].time - played[0].time >= .3 && played[1].time - played[0].time <= .4)
+      // Oscillator stop includes the piano voice's 140ms release tail.
+      const scheduledDuration = sequential ? .66 : 1.06
+      for (const note of played) assert.ok(Math.abs(note.end - note.time - scheduledDuration) < .001, 'answer note duration')
+      if (sequential) assert.ok(Math.abs(played[1].time - played[0].time - .62) < .001, 'interval note spacing')
       else if (pitches.length) assert.equal(new Set(played.map(note => note.time)).size, 1, 'chord notes start together')
     }
     const exercise = studioPage.getByRole('combobox', {name: 'Flash card exercise'})

@@ -83,9 +83,10 @@ export default class PianoSynth {
     const context = await this.ready()
     if (phrase !== this.phrase) return
     const start = context.currentTime + .02
-    const duration = groups.length > 1 ? .26 : .46
+    const duration = groups.length > 1 ? .52 : .92
+    const spacing = duration + .1
     groups.forEach((pitches, index) => {
-      for (const pitch of pitches) this.startVoice(pitch, "piano", start + index * .36, duration)
+      for (const pitch of pitches) this.startVoice(pitch, "piano", start + index * spacing, duration)
     })
   }
 
