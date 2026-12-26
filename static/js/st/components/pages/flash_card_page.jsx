@@ -25,6 +25,9 @@ export default function FlashCardPage({mode = "note-math"}) {
   const guitar = requestedInstrument === "guitar"
   const piano = requestedInstrument === "piano"
   const instrument = guitar ? "guitar" : piano ? "piano" : ""
+  const staffView = !noteMath && !instrument
+  const requestedAnswer = searchParams.get("answer")
+  const answerInput = staffView && (requestedAnswer === "piano" || requestedAnswer === "guitar") ? requestedAnswer : ""
 
   const [audio] = React.useState(() => new PianoSynth())
   React.useEffect(() => {
@@ -53,13 +56,25 @@ export default function FlashCardPage({mode = "note-math"}) {
           const next = new URLSearchParams(params)
           if (event.target.value) next.set("instrument", event.target.value)
           else next.delete("instrument")
+          next.delete("answer")
           return next
         }, {replace: true})}>
         <option value="">{noteMath ? "Notes" : "Staff"}</option>
         <option value="guitar">Guitar</option>
         <option value="piano">Piano</option>
       </select>
+      {staffView && <select aria-label="Chord answer input" value={answerInput}
+        onChange={event => setSearchParams(params => {
+          const next = new URLSearchParams(params)
+          if (event.target.value) next.set("answer", event.target.value)
+          else next.delete("answer")
+          return next
+        }, {replace: true})}>
+        <option value="">Chord name</option>
+        <option value="piano">Piano input</option>
+        <option value="guitar">Guitar input</option>
+      </select>}
     </div>
-    <Exercise settings={settings} guitar={guitar} piano={piano} playAnswer={playAnswer} />
+    <Exercise settings={settings} guitar={guitar} piano={piano} answerInput={answerInput} playAnswer={playAnswer} />
   </main>
 }

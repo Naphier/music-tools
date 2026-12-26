@@ -54,7 +54,7 @@
 .selected_note.root_note { outline: 1px solid var(--body-color); outline-offset: 2px; }
 .fret_numbers span { text-align: center; font-size: 12px; padding-top: 8px; small { display: block; line-height: 1; } }
 
-.quiz {
+.compact {
     width: min(100%, 27rem);
     margin-inline: auto;
     .fretboard { min-width: 0; }
@@ -65,9 +65,11 @@
         &[aria-disabled="true"] { background: color-mix(in srgb, var(--error-color), transparent 80%); }
     }
     .note, .selected_note { min-width: 0; min-height: 0; font-size: 11px; }
-    .selected_note { width: min(14px, 80%); aspect-ratio: 1; background: var(--button-color); }
+    .selected_note { width: min(18px, 85%); aspect-ratio: 1; overflow: hidden; font-size: clamp(8px, 2.4vw, 11px); }
     .fret_numbers span { font-size: 10px; padding-top: 4px; }
 }
+
+.quiz .selected_note { width: min(14px, 80%); min-height: 0; aspect-ratio: 1; background: var(--button-color); }
 
 .reset { composes: icon_button from "./ui.module.css"; }
 .diagram { --icon-button-size: 26px; position: relative; box-sizing: border-box; flex: 0 0 auto; }

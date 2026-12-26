@@ -2,6 +2,10 @@ import {matchesChordTones} from "st/chord_rules"
 // Frets and fingers are ordered from low E to high E. Null means muted.
 export const OPEN_PITCHES = [40, 45, 50, 55, 59, 64]
 export const STRING_NAMES = ["Low E", "A", "D", "G", "B", "High E"]
+export function guitarPitches(frets) {
+  return frets.flatMap((fret, string) => fret === null ? [] : [OPEN_PITCHES[string] + fret])
+}
+
 export function noteClass(note) {
   const normalized = note.replaceAll("♯", "#").replaceAll("♭", "b")
   const match = normalized.match(/^([A-G])([#b]*)$/)
@@ -109,7 +113,7 @@ export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
   const candidates = []
   const seen = new Set()
   const add = (frets, fingers, source = "Less common", drop) => {
-    const pitches = frets.flatMap((fret, index) => fret === null ? [] : [OPEN_PITCHES[index] + fret])
+    const pitches = guitarPitches(frets)
     const actual = new Set(pitches.map(pitch => pitch % 12))
     const match = matchesChordTones(actual, classes)
     if (!match || Math.min(...pitches) % 12 !== bassClass) return

@@ -1,4 +1,5 @@
 
+import InstrumentChordAnswer from "st/components/flash_cards/instrument_chord_answer"
 import {CardActions, CardHolder} from "st/components/flash_cards/common"
 
 import * as React from "react"
@@ -17,7 +18,7 @@ import {ChordGenerator} from "st/chord_generators"
 
 import PianoVisual from "st/components/piano_visual"
 import ChordDiagram from "st/components/chord_diagram"
-import {guitarChordVoicings, noteClass, OPEN_PITCHES} from "st/guitar_chords"
+import {guitarChordVoicings, guitarPitches, noteClass} from "st/guitar_chords"
 import {GStaff} from "st/components/staves"
 
 export default class ChordIdentificationExercise extends React.PureComponent {
@@ -34,6 +35,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     settings: types.object.isRequired,
     guitar: types.bool,
     piano: types.bool,
+    answerInput: types.string,
     playAnswer: types.func.isRequired,
   }
 
@@ -120,6 +122,8 @@ export default class ChordIdentificationExercise extends React.PureComponent {
   componentDidUpdate(prevProps) {
     if (prevProps.settings != this.props.settings) {
       this.setState(this.generateNext())
+    } else if (prevProps.answerInput !== this.props.answerInput) {
+      this.setState({partialAnswer: null, cardError: false})
     }
   }
 
@@ -130,8 +134,34 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     return <div className={classNames(flashCardStyles.chord_identification_exercise, "flash_card_exercise")}>
       {errorMessage}
       <CardHolder>{this.renderCurrentCard()}</CardHolder>
-      {card && <CardActions onSkip={() => this.setState(this.generateNext())}>{this.renderCardOptions()}</CardActions>}
+      {card && this.renderAnswerInput()}
     </div>
+  }
+
+  renderAnswerInput() {
+    const {answerInput, guitar, piano} = this.props
+    const skip = () => this.setState(this.generateNext())
+    if (answerInput && !guitar && !piano) {
+      return <InstrumentChordAnswer key={`${answerInput}-${this.state.cardNumber}`}
+        input={answerInput} onSkip={skip} onSubmit={pitches => this.checkVoicing(pitches)} />
+    }
+    return <CardActions onSkip={skip}>{this.renderCardOptions()}</CardActions>
+  }
+
+  checkVoicing(pitches) {
+    const card = this.state.currentCard
+    const expected = card.chord.getRange(card.octave, card.notes, card.inversion).map(parseNote)
+    const targetClasses = new Set(expected.map(pitch => pitch % 12))
+    const selectedClasses = new Set(pitches.map(pitch => pitch % 12))
+    if (selectedClasses.size !== targetClasses.size || [...selectedClasses].some(pitch => !targetClasses.has(pitch))) {
+      return "Check the chord tones."
+    }
+    if (this.props.settings.inversions && Math.min(...pitches) % 12 !== Math.min(...expected) % 12) {
+      return "Match the lowest note on the staff."
+    }
+    this.props.playAnswer([expected])
+    this.setState(this.generateNext())
+    return null
   }
 
   generateNext() {
@@ -303,7 +333,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
       const voicing = this.guitarVoicing(notes)
       const pitches = voicing
-        ? voicing.frets.flatMap((fret, string) => fret === null ? [] : [OPEN_PITCHES[string] + fret])
+        ? guitarPitches(voicing.frets)
         : notes.map(parseNote)
       this.props.playAnswer([pitches])
       this.setState(this.generateNext())
