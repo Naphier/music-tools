@@ -65,7 +65,7 @@
         &[aria-disabled="true"] { background: color-mix(in srgb, var(--error-color), transparent 80%); }
     }
     .note, .selected_note { min-width: 0; min-height: 0; font-size: 11px; }
-    .selected_note { max-width: 100%; min-height: 14px; overflow: hidden; font-size: clamp(8px, 2.4vw, 11px); }
+    .selected_note { width: min(18px, 85%); aspect-ratio: 1; overflow: hidden; font-size: clamp(8px, 2.4vw, 11px); }
     .fret_numbers span { font-size: 10px; padding-top: 4px; }
 }
 
