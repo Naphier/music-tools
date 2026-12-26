@@ -23,7 +23,7 @@ export default function FlashCardPage({mode = "note-math"}) {
   const noteMath = mode === "note-math"
   const requestedInstrument = searchParams.get("instrument")
   const guitar = requestedInstrument === "guitar"
-  const piano = noteMath && requestedInstrument === "piano"
+  const piano = requestedInstrument === "piano"
   const instrument = guitar ? "guitar" : piano ? "piano" : ""
 
   const [audio] = React.useState(() => new PianoSynth())
@@ -42,7 +42,7 @@ export default function FlashCardPage({mode = "note-math"}) {
     <h1 className="visually_hidden">Flash Cards</h1>
     <div className={styles.exercise_controls}>
       <select aria-label="Flash card exercise" value={mode}
-        onChange={event => navigate({pathname: `/flash-cards/${event.target.value}`, search: guitar ? "?instrument=guitar" : ""})}>
+        onChange={event => navigate({pathname: `/flash-cards/${event.target.value}`, search: instrument ? `?instrument=${instrument}` : ""})}>
         {Object.entries(exercises).map(([id, item]) => <option key={id} value={id}>{item.exerciseName}</option>)}
       </select>
       <ToolOptions title="Settings">
@@ -57,7 +57,7 @@ export default function FlashCardPage({mode = "note-math"}) {
         }, {replace: true})}>
         <option value="">{noteMath ? "Notes" : "Staff"}</option>
         <option value="guitar">Guitar</option>
-        {noteMath && <option value="piano">Piano</option>}
+        <option value="piano">Piano</option>
       </select>
     </div>
     <Exercise settings={settings} guitar={guitar} piano={piano} playAnswer={playAnswer} />

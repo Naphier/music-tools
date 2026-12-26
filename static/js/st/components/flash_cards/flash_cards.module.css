@@ -193,3 +193,11 @@
         width: min(100%, 380px);
     }
 }
+
+.chord_identification_exercise .flash_card > .chord_piano {
+    width: 100%;
+    padding: 0;
+    --piano-white-height: clamp(112px, 26vw, 184px);
+    --piano-frame-height: var(--piano-white-height);
+    --piano-black-height: calc(var(--piano-white-height) * .625);
+}
