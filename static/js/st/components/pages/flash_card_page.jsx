@@ -20,14 +20,18 @@ export default function FlashCardPage({mode = "note-math"}) {
   const [settings, setSettings] = React.useState(() => Exercise.defaultSettings())
   const ExerciseOptions = Exercise.ExerciseOptions
   const [searchParams, setSearchParams] = useSearchParams()
-  const guitar = searchParams.get("instrument") === "guitar"
+  const noteMath = mode === "note-math"
+  const requestedInstrument = searchParams.get("instrument")
+  const guitar = requestedInstrument === "guitar"
+  const piano = noteMath && requestedInstrument === "piano"
+  const instrument = guitar ? "guitar" : piano ? "piano" : ""
 
   const [audio] = React.useState(() => new PianoSynth())
   React.useEffect(() => {
     setTitle("Flash Cards")
     return () => audio.dispose()
   }, [audio])
-  React.useEffect(() => () => audio.stopPhrase(), [audio, guitar])
+  React.useEffect(() => () => audio.stopPhrase(), [audio, instrument])
 
   function playAnswer(groups) {
     // Browser audio availability should never interrupt grading or navigation.
@@ -42,19 +46,20 @@ export default function FlashCardPage({mode = "note-math"}) {
         {Object.entries(exercises).map(([id, item]) => <option key={id} value={id}>{item.exerciseName}</option>)}
       </select>
       <ToolOptions title="Settings">
-        <ExerciseOptions currentSettings={settings} guitar={guitar} updateSettings={setSettings} />
+        <ExerciseOptions currentSettings={settings} updateSettings={setSettings} />
       </ToolOptions>
-      <select aria-label="Flash card instrument" value={guitar ? "guitar" : ""}
+      <select aria-label="Flash card instrument" value={instrument}
         onChange={event => setSearchParams(params => {
           const next = new URLSearchParams(params)
           if (event.target.value) next.set("instrument", event.target.value)
           else next.delete("instrument")
           return next
         }, {replace: true})}>
-        <option value="">{mode === "chord-identification" ? "Staff" : "Notes"}</option>
+        <option value="">{noteMath ? "Notes" : "Staff"}</option>
         <option value="guitar">Guitar</option>
+        {noteMath && <option value="piano">Piano</option>}
       </select>
     </div>
-    <Exercise settings={settings} guitar={guitar} playAnswer={playAnswer} />
+    <Exercise settings={settings} guitar={guitar} piano={piano} playAnswer={playAnswer} />
   </main>
 }

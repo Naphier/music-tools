@@ -17,6 +17,7 @@ export default class Keyboard extends React.PureComponent {
     heldNotes: types.object,
     className: types.string,
     ariaLabel: types.string,
+    keyButtons: types.bool,
     standardOctaves: types.bool,
     typingRoot: types.string,
   }
@@ -133,6 +134,7 @@ export default class Keyboard extends React.PureComponent {
 
   render() {
     let keys = [];
+    const Key = this.props.keyButtons ? "button" : "div"
     const [lower, upper] = this.pitchRange()
 
     if (lower >= upper) {
@@ -154,14 +156,24 @@ export default class Keyboard extends React.PureComponent {
         [styles.active]: this.state.activeNotes[name]
       })
 
-      keys.push(<div key={pitch}
+      const label = this.props.standardOctaves ? noteName(pitch - 12) : name
+      keys.push(<Key key={pitch}
+        type={this.props.keyButtons ? "button" : undefined}
+        aria-label={this.props.keyButtons ? label : undefined}
+        onClick={this.props.keyButtons ? event => {
+          // Pointer input already submits on press; native keyboard and assistive clicks have no click count.
+          if (event.detail === 0) {
+            this.triggerNoteDown(name)
+            this.triggerNoteUp(name)
+          }
+        } : undefined}
         style={{"--key-position": black ? position - BLACK_KEY_RATIO / 2 : position}}
         onPointerDown={this.onPointerDown}
         onPointerUp={this.onPointerEnd}
         onPointerCancel={this.onPointerEnd}
         onLostPointerCapture={this.onPointerEnd}
         data-note={name}
-        data-key-label={this.props.standardOctaves ? noteName(pitch - 12) : name}
+        data-key-label={label}
         className={classes} />)
       if (!black) position += 1
     }
@@ -171,7 +183,7 @@ export default class Keyboard extends React.PureComponent {
       onContextMenu={event => event.preventDefault()}
       aria-label={this.props.ariaLabel}
       role={this.props.ariaLabel ? "group" : undefined}
-      tabIndex={this.props.ariaLabel ? 0 : undefined}
+      tabIndex={this.props.ariaLabel && !this.props.keyButtons ? 0 : undefined}
       style={{"--keyboard-units": widthUnits, "--black-key-ratio": BLACK_KEY_RATIO}}>{keys}</div>
   }
 
