@@ -41,6 +41,7 @@ export default class NoteMathExercise extends React.PureComponent {
   static propTypes = {
     settings: types.object.isRequired,
     guitar: types.bool,
+    piano: types.bool,
     playAnswer: types.func.isRequired,
   }
 
@@ -48,7 +49,6 @@ export default class NoteMathExercise extends React.PureComponent {
     return {
       enabledRoots: {"D": true},
       randomizeAccidentals: false,
-      virtualMidiKeyboard: false,
       intervalAccidentals: false,
     }
   }
@@ -66,16 +66,14 @@ export default class NoteMathExercise extends React.PureComponent {
       this.props.updateSettings({...settings, ...update})
     }
 
-    renderToggle(name, label, disabled=false) {
+    renderToggle(name, label) {
       let settings = this.props.currentSettings
       return <label className={classNames(flashCardStyles.test_group, {
         [flashCardStyles.selected]: settings[name],
-        [flashCardStyles.disabled]: disabled,
       })}>
         <input
           type="checkbox"
           checked={settings[name] || false}
-          disabled={disabled}
           onChange={() => this.updateToggle(name)} />
         {label}
       </label>
@@ -94,7 +92,6 @@ export default class NoteMathExercise extends React.PureComponent {
           <div className={flashCardStyles.option_list}>
             {this.renderToggle("randomizeAccidentals", "Randomize b/#")}
             {this.renderToggle("intervalAccidentals", "Interval Accidentals")}
-            {this.renderToggle("virtualMidiKeyboard", "Virtual MIDI Keyboard", this.props.guitar)}
           </div>
         </section>
         <section className={flashCardStyles.settings_group}>
@@ -164,7 +161,7 @@ export default class NoteMathExercise extends React.PureComponent {
     this.showNext(this.refreshCards())
 
     this.upListener = event => {
-      if (this.props.guitar || this.props.settings.virtualMidiKeyboard || event.target.closest?.("input, textarea, select, dialog")) {
+      if (this.props.guitar || this.props.piano || event.target.closest?.("input, textarea, select, dialog")) {
         return
       }
 
@@ -243,7 +240,7 @@ export default class NoteMathExercise extends React.PureComponent {
 
   renderAnswerInput() {
     if (!this.props.guitar) {
-      return this.props.settings.virtualMidiKeyboard ? this.renderKeyboard() : this.renderCardOptions()
+      return this.props.piano ? this.renderKeyboard() : this.renderCardOptions()
     }
 
     const {root} = this.state.currentCard
@@ -258,17 +255,19 @@ export default class NoteMathExercise extends React.PureComponent {
   }
 
   renderKeyboard() {
-    if (!this.state.currentCard) return
-
     return <Keyboard
       className={flashCardStyles.note_math_keyboard}
-      lower="C4"
-      upper="B5"
+      ariaLabel="Piano answers"
+      keyButtons
+      lower="C5"
+      upper="B6"
+      standardOctaves
       onKeyDown={this.pressKeyboardNote} />
   }
 
   pressKeyboardNote(note) {
-    this.checkAnswer(pitchClass(note.replace(/\d+$/, "")))
+    const answer = pitchClass(note.replace(/\d+$/, ""))
+    if (!this.state.cardMistakes?.[answer]) this.checkAnswer(answer)
   }
 
   normalizeScores() {

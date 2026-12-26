@@ -368,6 +368,7 @@ async function main() {
       else if (pitches.length) assert.equal(new Set(played.map(note => note.time)).size, 1, 'chord notes start together')
     }
     const exercise = studioPage.getByRole('combobox', {name: 'Flash card exercise'})
+    const instrument = studioPage.getByRole('combobox', {name: 'Flash card instrument'})
     const card = studioPage.locator('[class*="card_row"] > div').first()
     const skip = studioPage.getByRole('button', {name: 'Skip', exact: true})
     const answers = studioPage.locator('[class*="card_options"] > button')
@@ -383,8 +384,10 @@ async function main() {
     await skipCard(12)
     await checkPlayback([])
     const semitones = intervalSteps[(await card.innerText()).match(/^(\d) of D/)[1]]
+    const previousNoteCard = await card.elementHandle()
     await answers.nth((2 + semitones) % 12).click()
     await checkPlayback([62, 62 + semitones], true)
+    await studioPage.waitForFunction(previous => !previous.isConnected, previousNoteCard)
     const noteMathWidth = (await answerWidths())[0]
     const cardStyle = await card.evaluate(element => {
       const style = getComputedStyle(element)
@@ -397,10 +400,40 @@ async function main() {
     assert.equal(await settingsButton.locator('svg path').getAttribute('transform'), null)
     const flashSettings = studioPage.getByRole('dialog', {name: 'Settings'})
     await settingsButton.click()
-    await flashSettings.getByRole('checkbox', {name: 'Virtual MIDI Keyboard'}).check()
+    assert.equal(await flashSettings.getByRole('checkbox', {name: 'Virtual MIDI Keyboard'}).count(), 0)
     await flashSettings.getByRole('button', {name: 'Close settings'}).click()
-    await studioPage.locator('main .keyboard').waitFor()
+    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Notes', 'Guitar', 'Piano'])
+    const promptBeforePiano = await card.innerText()
+    await instrument.selectOption('piano')
+    await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=piano')
+    const pianoAnswers = studioPage.getByRole('group', {name: 'Piano answers'})
+    await pianoAnswers.waitFor()
+    assert.equal(await answers.count(), 0)
+    assert.equal(await card.innerText(), promptBeforePiano, 'switching inputs keeps the current card')
+    await assertKeyboardFits(pianoAnswers, 'button[data-note]', 24)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-piano-desktop.png')})
+    await studioPage.setViewportSize({width: 390, height: 844})
+    await assertKeyboardFits(pianoAnswers, 'button[data-note]', 24)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-piano-mobile.png')})
+
+    const pianoCard = await card.elementHandle()
+    await pianoAnswers.getByRole('button', {name: 'D4', exact: true}).press('Space')
+    assert.ok(await pianoCard.evaluate(previous => previous.isConnected), 'the root is an incorrect piano answer')
+    await checkPlayback([])
+    const steps = intervalSteps[(await card.innerText()).match(/^(\d) of D/)[1]]
+    const targetKey = pianoAnswers.getByRole('button').nth(12 + (2 + steps) % 12)
+    const keyBounds = await targetKey.boundingBox()
+    const touch = await studio.newCDPSession(studioPage)
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{
+      x: keyBounds.x + keyBounds.width / 2, y: keyBounds.y + keyBounds.height * .85,
+    }]})
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []})
+    await touch.detach()
+    await studioPage.waitForFunction(previous => !previous.isConnected, pianoCard)
+    await checkPlayback([62, 62 + steps], true)
     await skipCard(0)
+    await checkPlayback([])
+    await studioPage.setViewportSize({width: 1280, height: 850})
 
     await exercise.selectOption('chord-identification')
     await studioPage.waitForURL(base + '/flash-cards/chord-identification')
@@ -529,7 +562,6 @@ async function main() {
     await flashSettings.getByRole('button', {name: 'Close settings'}).click()
     await checkLedgerLines('above')
 
-    const instrument = studioPage.getByRole('combobox', {name: 'Flash card instrument'})
     assert.deepEqual(await exercise.locator('option').allTextContents(), ['Note Math', 'Chord Identification'])
     assert.deepEqual(await instrument.locator('option').allTextContents(), ['Staff', 'Guitar'])
     await instrument.selectOption('guitar')
@@ -556,7 +588,7 @@ async function main() {
 
     await exercise.selectOption('note-math')
     await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=guitar')
-    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Notes', 'Guitar'])
+    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Notes', 'Guitar', 'Piano'])
     const quizFretboard = studioPage.getByRole('region', {name: 'Guitar fretboard'})
     const fretButtons = quizFretboard.getByRole('button')
     await quizFretboard.waitFor()
@@ -591,6 +623,9 @@ async function main() {
     await instrument.selectOption('')
     assert.equal(await quizFretboard.count(), 0)
     assert.equal(await answers.count(), 12)
+    await studioPage.goto(base + '/flash-cards/note-math?instrument=piano')
+    await pianoAnswers.waitFor()
+    assert.equal(await instrument.inputValue(), 'piano')
     await studio.close()
 
     const context = await browser.newContext({viewport: {width: 1280, height: 900}})
