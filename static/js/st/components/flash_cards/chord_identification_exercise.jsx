@@ -15,6 +15,7 @@ import NoteList from "st/note_list"
 import {KeySignature, parseNote} from "st/music"
 import {ChordGenerator} from "st/chord_generators"
 
+import PianoVisual from "st/components/piano_visual"
 import ChordDiagram from "st/components/chord_diagram"
 import {guitarChordVoicings, noteClass, OPEN_PITCHES} from "st/guitar_chords"
 import {GStaff} from "st/components/staves"
@@ -32,6 +33,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
   static propTypes = {
     settings: types.object.isRequired,
     guitar: types.bool,
+    piano: types.bool,
     playAnswer: types.func.isRequired,
   }
 
@@ -187,28 +189,40 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     }
 
     const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
-    // The chord generator returns pitches, while the staff needs the key's
-    // actual spelling (for example, C-flat in G-flat major).
-    const spelledNotes = new Map(card.keySignature.defaultScale().getRange(card.octave - 1, 21)
-      .map(note => [parseNote(note), note]))
-    const writtenNotes = notes.map(note => spelledNotes.get(parseNote(note)) ?? note)
-    const voicing = this.guitarVoicing(notes)
+    const prompt = this.renderPrompt(card, notes)
 
     return <div key={this.state.cardNumber} className={flashCardStyles.card_row}>
       <div className={classNames(flashCardStyles.flash_card, {
         [staffStyles.errorshake]: this.state.cardError,
       })}>
-        {voicing ? <ChordDiagram frets={voicing.frets} fingers={voicing.fingers} quiz /> : <GStaff
-          heldNotes={{}}
-          notes={new NoteList([writtenNotes])}
-          keySignature={card.keySignature}
-          noteWidth={100}
-          noteShaking={false}
-          keySignatureSpacing={14}
-          scale={0.7}
-        />}
+        {prompt}
       </div>
     </div>
+  }
+
+  renderPrompt(card, notes) {
+    if (this.props.piano) {
+      const pitches = notes.map(parseNote)
+      const startOctave = Math.floor(Math.min(...pitches) / 12) - 1
+      return <PianoVisual className={flashCardStyles.chord_piano}
+        startOctave={startOctave} selected={pitches} labels="pitch" />
+    }
+    const voicing = this.guitarVoicing(notes)
+    if (voicing) return <ChordDiagram frets={voicing.frets} fingers={voicing.fingers} quiz />
+
+    // Preserve the key's written spelling, for example C-flat in G-flat major.
+    const spelledNotes = new Map(card.keySignature.defaultScale().getRange(card.octave - 1, 21)
+      .map(note => [parseNote(note), note]))
+    const writtenNotes = notes.map(note => spelledNotes.get(parseNote(note)) ?? note)
+    return <GStaff
+      heldNotes={{}}
+      notes={new NoteList([writtenNotes])}
+      keySignature={card.keySignature}
+      noteWidth={100}
+      noteShaking={false}
+      keySignatureSpacing={14}
+      scale={0.7}
+    />
   }
 
   renderCardOptions() {
