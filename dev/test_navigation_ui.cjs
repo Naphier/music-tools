@@ -373,6 +373,7 @@ async function main() {
     const instrument = studioPage.getByRole('combobox', {name: 'Flash card instrument'})
     const muteAudio = studioPage.getByRole('button', {name: 'Mute answer audio', exact: true})
     const card = studioPage.locator('[class*="card_row"] > div').first()
+    const currentInterval = async () => intervalSteps[(await card.innerText()).match(/^([2-7]) of D/)[1]]
     const skip = studioPage.getByRole('button', {name: 'Skip', exact: true})
     const answers = studioPage.locator('[class*="card_options"] > button')
     const answerWidths = () => answers.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width))
@@ -386,7 +387,7 @@ async function main() {
     }
     await skipCard(12)
     await checkPlayback([])
-    const semitones = intervalSteps[(await card.innerText()).match(/^(\d) of D/)[1]]
+    const semitones = await currentInterval()
     const previousNoteCard = await card.elementHandle()
     assert.equal(await muteAudio.getAttribute('aria-pressed'), 'false')
     await answers.nth((2 + semitones) % 12).click()
@@ -396,7 +397,7 @@ async function main() {
     assert.equal(await studioPage.evaluate(() => window.cancelledCardNotes), 2, 'muting cancels playing and queued notes')
     await studioPage.waitForFunction(previous => !previous.isConnected, previousNoteCard)
     const mutedCard = await card.elementHandle()
-    const mutedInterval = intervalSteps[(await card.innerText()).match(/^(d) of D/)[1]]
+    const mutedInterval = await currentInterval()
     await answers.nth((2 + mutedInterval) % 12).click()
     await studioPage.waitForFunction(previous => !previous.isConnected, mutedCard)
     await checkPlayback([])
