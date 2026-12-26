@@ -16,7 +16,7 @@ import {KeySignature, parseNote} from "st/music"
 import {ChordGenerator} from "st/chord_generators"
 
 import ChordDiagram from "st/components/chord_diagram"
-import {guitarChordVoicings, noteClass} from "st/guitar_chords"
+import {guitarChordVoicings, noteClass, OPEN_PITCHES} from "st/guitar_chords"
 import {GStaff} from "st/components/staves"
 
 export default class ChordIdentificationExercise extends React.PureComponent {
@@ -32,6 +32,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
   static propTypes = {
     settings: types.object.isRequired,
     guitar: types.bool,
+    playAnswer: types.func.isRequired,
   }
 
   static defaultSettings() {
@@ -173,6 +174,11 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     }
   }
 
+  guitarVoicing(notes) {
+    if (!this.props.guitar) return
+    return guitarChordVoicings(notes.map(note => note.replace(/\d+$/, "")), 1)[0]
+  }
+
   renderCurrentCard() {
     let card = this.state.currentCard
 
@@ -186,9 +192,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     const spelledNotes = new Map(card.keySignature.defaultScale().getRange(card.octave - 1, 21)
       .map(note => [parseNote(note), note]))
     const writtenNotes = notes.map(note => spelledNotes.get(parseNote(note)) ?? note)
-    const [voicing] = this.props.guitar
-      ? guitarChordVoicings(notes.map(note => note.replace(/\d+$/, "")), 1)
-      : []
+    const voicing = this.guitarVoicing(notes)
 
     return <div key={this.state.cardNumber} className={flashCardStyles.card_row}>
       <div className={classNames(flashCardStyles.flash_card, {
@@ -282,6 +286,12 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     const correctRoot = root && noteClass(root) === noteClass(card.chord.root)
 
     if (correctRoot && quality === shape) {
+      const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
+      const voicing = this.guitarVoicing(notes)
+      const pitches = voicing
+        ? voicing.frets.flatMap((fret, string) => fret === null ? [] : [OPEN_PITCHES[string] + fret])
+        : notes.map(parseNote)
+      this.props.playAnswer([pitches])
       this.setState(this.generateNext())
     } else {
       let mistakes = this.state.cardMistakes || {}

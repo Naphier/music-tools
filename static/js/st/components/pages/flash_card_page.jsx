@@ -1,6 +1,7 @@
 import * as React from "react"
 import {useNavigate, useSearchParams} from "react-router-dom"
 
+import PianoSynth from "st/piano_synth"
 import {setTitle} from "st/globals"
 import ToolOptions from "st/components/tool_options"
 import ui from "st/components/ui.module.css"
@@ -21,7 +22,17 @@ export default function FlashCardPage({mode = "note-math"}) {
   const [searchParams, setSearchParams] = useSearchParams()
   const guitar = searchParams.get("instrument") === "guitar"
 
-  React.useEffect(() => { setTitle("Flash Cards") }, [])
+  const [audio] = React.useState(() => new PianoSynth())
+  React.useEffect(() => {
+    setTitle("Flash Cards")
+    return () => audio.dispose()
+  }, [audio])
+  React.useEffect(() => () => audio.stopPhrase(), [audio, guitar])
+
+  function playAnswer(groups) {
+    // Browser audio availability should never interrupt grading or navigation.
+    audio.playPhrase(groups).catch(() => {})
+  }
 
   return <main className={`${ui.tool_page} ${styles.flash_card_page}`}>
     <h1 className="visually_hidden">Flash Cards</h1>
@@ -44,6 +55,6 @@ export default function FlashCardPage({mode = "note-math"}) {
         <option value="guitar">Guitar</option>
       </select>
     </div>
-    <Exercise settings={settings} guitar={guitar} />
+    <Exercise settings={settings} guitar={guitar} playAnswer={playAnswer} />
   </main>
 }

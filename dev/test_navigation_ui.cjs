@@ -340,6 +340,23 @@ async function main() {
     await studioPage.getByRole('heading', {name: 'Recently played', exact: true}).waitFor()
 
     await studioPage.goto(base + '/flash-cards/note-math')
+    await studioPage.evaluate(() => {
+      window.cardNotes = []
+      const start = OscillatorNode.prototype.start
+      OscillatorNode.prototype.start = function(time) {
+        window.cardNotes.push({pitch: Math.round(69 + 12 * Math.log2(this.frequency.value / 440)), time})
+        return start.call(this, time)
+      }
+    })
+    const openPitches = [40, 45, 50, 55, 59, 64]
+    const intervalSteps = {2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11}
+    async function checkPlayback(pitches, sequential = false) {
+      if (pitches.length) await studioPage.waitForFunction(count => window.cardNotes.length >= count, pitches.length)
+      const played = await studioPage.evaluate(() => window.cardNotes.splice(0))
+      assert.deepEqual(played.map(note => note.pitch), pitches)
+      if (sequential) assert.ok(played[1].time - played[0].time >= .3 && played[1].time - played[0].time <= .4)
+      else if (pitches.length) assert.equal(new Set(played.map(note => note.time)).size, 1, 'chord notes start together')
+    }
     const exercise = studioPage.getByRole('combobox', {name: 'Flash card exercise'})
     const card = studioPage.locator('[class*="card_row"] > div').first()
     const skip = studioPage.getByRole('button', {name: 'Skip', exact: true})
@@ -354,6 +371,10 @@ async function main() {
       assert.ok(new Set(await answerWidths()).size <= 1, 'answer buttons use equal widths')
     }
     await skipCard(12)
+    await checkPlayback([])
+    const semitones = intervalSteps[(await card.innerText()).match(/^(\d) of D/)[1]]
+    await answers.nth((2 + semitones) % 12).click()
+    await checkPlayback([62, 62 + semitones], true)
     const noteMathWidth = (await answerWidths())[0]
     const cardStyle = await card.evaluate(element => {
       const style = getComputedStyle(element)
@@ -443,6 +464,7 @@ async function main() {
     await studioPage.getByRole('button', {name: 'B', exact: true}).click()
     await studioPage.getByRole('button', {name: 'Major', exact: true}).click()
     await studioPage.waitForFunction(previous => !previous.isConnected, beforeFlat)
+    await checkPlayback([59, 63, 66])
 
     // Use C major to give both ledger directions consistent coverage. Root
     // position supplies C5, and inversions reach A6 and higher.
@@ -484,9 +506,11 @@ async function main() {
     await studioPage.getByRole('button', {name: 'D', exact: true}).click()
     await studioPage.getByRole('button', {name: 'Major', exact: true}).click()
     assert.ok(await beforeMinor.evaluate(previous => previous.isConnected), 'wrong quality stays on the same chord')
+    await checkPlayback([])
     await studioPage.getByRole('button', {name: 'D', exact: true}).click()
     await studioPage.getByRole('button', {name: 'Minor', exact: true}).click()
     await studioPage.waitForFunction(previous => !previous.isConnected, beforeMinor)
+    await checkPlayback([62, 65, 69])
     await studioPage.setViewportSize({width: 390, height: 844})
 
     await checkLedgerLines('below')
@@ -504,11 +528,11 @@ async function main() {
     assert.equal(await card.locator('[class*="staff_lines"]').count(), 0)
     assert.equal(await card.getByLabel('Copy chord diagram').count(), 0)
     await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-chord-mobile.png')})
-    const openPitches = [40, 45, 50, 55, 59, 64]
-    const pitchClasses = shape.split(': ')[1].split(', ').flatMap((string, index) => {
+    const guitarPitches = shape.split(': ')[1].split(', ').flatMap((string, index) => {
       if (string.includes('muted')) return []
-      return [(openPitches[index] + Number(string.match(/fret (\d+)/)?.[1] ?? 0)) % 12]
+      return [openPitches[index] + Number(string.match(/fret (\d+)/)?.[1] ?? 0)]
     })
+    const pitchClasses = guitarPitches.map(pitch => pitch % 12)
     const triads = {'0,4,7': 'M', '0,3,7': 'm', '0,3,6': 'dim'}
     const root = pitchClasses.find(pitch => triads[[...new Set(pitchClasses.map(p => (p - pitch + 12) % 12))].sort().join(',')])
     const quality = triads[[...new Set(pitchClasses.map(p => (p - root + 12) % 12))].sort().join(',')]
@@ -518,6 +542,7 @@ async function main() {
     if (rootName.endsWith('#')) await studioPage.getByRole('button', {name: '♯', exact: true}).click()
     await studioPage.getByRole('button', {name: {M: 'Major', m: 'Minor', dim: 'Diminished'}[quality], exact: true}).click()
     await studioPage.waitForFunction(previous => !previous.isConnected, beforeChord)
+    await checkPlayback(guitarPitches)
 
     await exercise.selectOption('note-math')
     await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=guitar')
@@ -529,19 +554,23 @@ async function main() {
     assert.equal(await fretButtons.count(), 78)
     assert.ok(await quizFretboard.evaluate(board => board.scrollWidth <= board.clientWidth))
     const rootPosition = quizFretboard.getByRole('button', {name: /root D(?:,|$)/})
+    const rootCell = Number(await rootPosition.getAttribute('data-position'))
+    const markedPitch = openPitches[5 - Math.floor(rootCell / 13)] + rootCell % 13
     await rootPosition.focus()
     await rootPosition.press((await rootPosition.getAttribute('aria-label')).includes('fret 12') ? 'ArrowLeft' : 'ArrowRight')
     assert.equal(await rootPosition.evaluate(button => button === document.activeElement), false)
     await rootPosition.click()
     assert.equal(await rootPosition.getAttribute('aria-disabled'), 'true')
-    const intervalSteps = {2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11}
+    await checkPlayback([])
     const interval = (await card.innerText()).match(/^(\d) of D/)[1]
     const target = (2 + intervalSteps[interval]) % 12
     const fret = (target - openPitches[5] % 12 + 12) % 12
     const beforeNote = await card.elementHandle()
     await quizFretboard.getByRole('button', {name: `High E ${fret ? `fret ${fret}` : 'open'}`, exact: true}).click()
     await studioPage.waitForFunction(previous => !previous.isConnected, beforeNote)
+    await checkPlayback([markedPitch, openPitches[5] + fret], true)
     await skipCard(0)
+    await checkPlayback([])
     assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-note-mobile.png')})
     await studioPage.setViewportSize({width: 1280, height: 850})
