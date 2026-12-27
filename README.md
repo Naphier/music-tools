@@ -102,6 +102,16 @@ It discovers MoonScript specs once, excluding their generated Lua copies. The CI
 image uses Debian PostgreSQL 15; the private runtime integration also checks the
 production PostgreSQL 17 stack.
 
+## Optional Google Login
+
+Create a Google Web application OAuth client with an authorized redirect URI of
+`https://<stage-host>/auth/google/callback`. Configure the OAuth consent screen
+for the intended users and the `openid email profile` scopes. Set
+`SR_GOOGLE_LOGIN_CLIENT_ID` and keep `SR_GOOGLE_LOGIN_CLIENT_SECRET` (or its
+`_FILE` equivalent) in the server runtime. Run the database migration before
+enabling sign-in. An existing user can link Google from Account after logging in
+with their password, using a Google account with the same verified email.
+
 ## Adding practice tools
 
 Follow the [new-tool playbook](docs/adding-tools.md) for routes, navigation,

@@ -12,6 +12,7 @@ class FormatterFlow extends Flow
     {
       id: user.id
       username: user.username
+      googleLinked: user.google_sub != nil
       displayName: user.display_name
       trainerPreferences: user.trainer_preferences
     }

@@ -37,6 +37,13 @@ describe "production runtime configuration", ->
     assert.same "sr_prd_session", config.session_name
     assert.is_false config.features.guitarTab
 
+  it "enables Google sign-in only with a client and uses the configured stage origin", ->
+    assert.is_nil production!.google_login
+    values.SR_GOOGLE_LOGIN_CLIENT_ID = "fixture.apps.googleusercontent.com"
+    assert.has_error production, "Invalid runtime secret: SR_GOOGLE_LOGIN_CLIENT_SECRET"
+    values.SR_GOOGLE_LOGIN_CLIENT_SECRET = "fixture-secret"
+    assert.same "https://dev.example.test/auth/google/callback", production!.google_login.redirect_uri
+
   it "rejects missing secrets without printing their contents", ->
     values.SR_SESSION_SECRET = nil
     assert.has_error production, "Invalid runtime secret: SR_SESSION_SECRET"

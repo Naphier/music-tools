@@ -53,6 +53,7 @@ class Layout extends Widget
     if @current_user
       out.currentUser = @flow("formatter")\user @current_user
 
+    out.googleLoginEnabled = true if config.google_login
     out.cacheBuster = buster
     out.features = config.features
 

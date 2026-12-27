@@ -17,5 +17,6 @@ static/build-info.json
 
 # Handwritten backend integration (not generated MoonScript).
 !helpers/feedback.lua
+!helpers/google_login.lua
 
 !spec/feedback_cases.lua

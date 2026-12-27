@@ -30,10 +30,20 @@ production = ->
   url = required "SR_PUBLIC_URL"
   host = url\match "^https://([%w%.%-]+)$"
   assert valid_host(host), "SR_PUBLIC_URL must be an HTTPS origin without a path"
+  google_login = nil
+  client_id = os.getenv "SR_GOOGLE_LOGIN_CLIENT_ID"
+  if client_id and client_id != ""
+    assert client_id\match("^[%w_%-]+%.apps%.googleusercontent%.com$"), "Invalid Google Login client ID"
+    google_login = {
+      client_id: client_id
+      client_secret: secret "SR_GOOGLE_LOGIN_CLIENT_SECRET"
+      redirect_uri: "https://#{host\lower!}/auth/google/callback"
+    }
   {
     public_host: host\lower!
     secret: secret "SR_SESSION_SECRET", 32
     session_name: "sr_#{stage}_session"
+    :google_login
     features: { guitarTab: stage == "dev" }
     postgres: {
       host: required "SR_DB_HOST"

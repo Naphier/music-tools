@@ -48,7 +48,51 @@ class extends lapis.Application
 
   "/(*)": =>
 
+  "/auth/google/start.json": post =>
+    google = require "helpers.google_login"
+    settings = config.google_login
+    assert_error settings, "Google sign-in is unavailable."
+    link = @params.link == "true"
+    if link
+      assert_error @current_user and tostring(@current_user.id) == @params.account_id, "Your account changed. Reload the page and try again."
+    else
+      assert_error not @current_user, "You are already logged in."
+
+    attempt = {
+      state: google.random_token!
+      verifier: google.random_token!
+      expires: os.time! + 300
+      user_id: if link then @current_user.id
+      return_to: if link then "/account" else google.safe_return @params.return_to
+    }
+    @session.google_login = attempt
+    json: { authorizationUrl: google.authorization_url settings, attempt }
+
+  "/auth/google/callback": get =>
+    @res.headers["Referrer-Policy"] = "no-referrer"
+    google = require "helpers.google_login"
+    settings = config.google_login
+    attempt = google.take_attempt @session, @params.state, @current_user, os.time!
+    fallback = if @current_user then "/account" else "/login"
+    failure = (reason) ->
+      params = { google: reason }
+      params.return_to = attempt.return_to if attempt and not @current_user
+      { redirect_to: "#{fallback}?#{ngx.encode_args params}" }
+
+    return failure "restart" unless settings and attempt
+    return failure "cancelled" if @params.error
+    ok, profile = pcall google.profile, settings, @params.code, attempt.verifier
+    return failure "unavailable" unless ok and profile
+
+    import Users from require "models"
+    user, reason = Users\google_account profile, @current_user, google.random_token
+    return failure reason unless user
+    @session.csrf_token = google.random_token!
+    user\write_session @
+    redirect_to: attempt.return_to
+
   "/logout.json": post =>
+    @session.google_login = false
     @flow("login")\do_logout!
     json: { success: true }
 

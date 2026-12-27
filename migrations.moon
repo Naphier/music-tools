@@ -7,6 +7,11 @@ import add_column, create_index, drop_index, drop_column, create_table from sche
 {
   :serial, :boolean, :varchar, :integer, :text, :foreign_key, :double, :time,
   :numeric, :enum
+
+  [1795046400]: =>
+    add_column "users", "google_sub", "varchar(255)"
+    db.query "CREATE UNIQUE INDEX users_google_sub_idx ON users (google_sub) WHERE google_sub IS NOT NULL"
+
 } = schema.types
 
 package.loaded.migrations =

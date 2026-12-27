@@ -73,6 +73,36 @@ class Users extends Model
     else
       nil, "Incorrect username or password"
 
+  @google_account: (profile, user, random_token) =>
+    linked = @find google_sub: profile.sub
+    if user
+      return linked if linked and linked.id == user.id
+      return nil, "link_conflict" if linked or user.google_sub or user.email\lower! != profile.email\lower!
+      ok, result = pcall db.query, "UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL RETURNING id", profile.sub, user.id
+      return nil, "link_conflict" unless ok and result and result[1]
+      user\refresh!
+      return user
+
+    return linked if linked
+    return nil, "existing_account" if @find_by_email profile.email
+
+    username = "google-#{random_token!\sub(1, 16)\lower!}"
+    name = profile.name
+    name = nil unless type(name) == "string" and #name <= 255 and not name\find "%c"
+    ok, created = pcall (-> @create {
+      :username
+      password: random_token!
+      email: profile.email
+      google_sub: profile.sub
+      display_name: name
+    })
+    return created if ok and created
+    -- A second callback may have created this identity or claimed the email.
+    linked = @find google_sub: profile.sub
+    return linked if linked
+    return nil, "existing_account" if @find_by_email profile.email
+    nil, "unavailable"
+
   @find_by_username: (username) =>
     Users\find { [db.raw("lower(username)")]: username\lower! }
 
