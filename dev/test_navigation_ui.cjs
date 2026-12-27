@@ -799,6 +799,9 @@ async function main() {
 
     // Google endpoints are intercepted. This exercises both editor workflows
     // without sending any data to a real Google account.
+    await studioPage.goto(base + '/chord-sheet')
+    await studioPage.getByRole('textbox', {name: 'Song title', exact: true}).waitFor()
+    assert.equal(await studioPage.getByRole('button', {name: 'Google Drive', exact: true}).count(), 0)
     await studio.addCookies([{name: 'driveFixture', value: '1', url: base}])
     await studio.route('https://accounts.google.com/gsi/client', route => route.fulfill({
       contentType: 'application/javascript',

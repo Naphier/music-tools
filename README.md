@@ -106,8 +106,9 @@ production PostgreSQL 17 stack.
 
 Enable the Google Drive API on a Google Cloud project and create a Web
 application OAuth client with the exact site origins under Authorized JavaScript
-origins. Set the public client ID in `SR_GOOGLE_DRIVE_CLIENT_ID` for any stage
-where the Google Drive button should appear. The app requests `drive.file`
+origins. Set the public client ID in `SR_GOOGLE_DRIVE_CLIENT_ID`. Drive defaults on
+for `SR_STAGE=dev` and off for `SR_STAGE=prd`. Set `SR_GOOGLE_DRIVE_ENABLED=1` to
+release it or `SR_GOOGLE_DRIVE_ENABLED=0` to disable it. The app requests `drive.file`
 access and keeps the short-lived token in memory. It saves separate Drive
 copies of chord sheets and new Play Along drafts.
 
