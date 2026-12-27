@@ -12,7 +12,7 @@
 <body>
   <div id="page"></div>
   <script>
-    window.ST_initial_session = {}
+    window.ST_initial_session = {features: {guitarTab: true}}
     new EventSource("/esbuild").addEventListener("change", () => location.reload())
   </script>
   <script src="/dev/out/main.js"></script>

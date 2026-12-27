@@ -160,7 +160,7 @@ class Layout extends React.Component {
         <Route path="/scales" element={<GuitarScalesPage {...pageProps} />} />
         <Route path="/guitar-scales" element={<Navigate replace to="/scales" />} />
         <Route path="/chord-lab" element={<ChordLabPage {...pageProps} />} />
-        <Route path="/guitar-tab" element={<GuitarTabPage />} />
+        {getSession()?.features?.guitarTab === true && <Route path="/guitar-tab" element={<GuitarTabPage />} />}
         <Route path="/chord-sheet" element={<ChordSheetPage {...pageProps} />} />
         <Route path="/chord-reference" element={<ChordReferencePage {...pageProps} />} />
         <Route path="/stats" element={<StatsPage {...pageProps} />} />
@@ -213,6 +213,7 @@ class Layout extends React.Component {
 
   renderHeader() {
     return <Header
+      features={getSession()?.features}
       midiInput={this.state.midiInput}
       doLogout={this.doLogout.bind(this)}
       />

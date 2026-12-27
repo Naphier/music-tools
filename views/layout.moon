@@ -54,6 +54,7 @@ class Layout extends Widget
       out.currentUser = @flow("formatter")\user @current_user
 
     out.cacheBuster = buster
+    out.features = config.features
 
     out
 

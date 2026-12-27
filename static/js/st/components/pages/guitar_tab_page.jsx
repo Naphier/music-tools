@@ -21,6 +21,7 @@ export default function GuitarTabPage() {
   const [draft, setDraft] = React.useState(loadDraft)
   const [message, setMessage] = React.useState(null)
   const [storageError, setStorageError] = React.useState(false)
+  const [showPreview, setShowPreview] = React.useState(false)
   const editor = React.useRef(null)
   const {title, measures} = draft
   const valid = measures.every(measure => measure.every(row => row.every(isTabFret)))
@@ -84,6 +85,8 @@ export default function GuitarTabPage() {
         <input id="guitar-tab-title" placeholder="Untitled tab" value={title} maxLength={TAB_TITLE_LIMIT}
           onChange={event => setDraft(current => ({...current, title: event.target.value}))} />
         <button type="button" onClick={newTab}>New tab</button>
+        <button type="button" aria-controls="guitar-tab-preview" aria-expanded={showPreview}
+          onClick={() => setShowPreview(open => !open)}>{showPreview ? "Hide preview" : "Preview"}</button>
         <button type="button" className={ui.icon_button} aria-label="Copy tab" title="Copy tab" disabled={!valid} onClick={copyTab}>
           <ActionIcon name="copy" />
         </button>
@@ -95,6 +98,11 @@ export default function GuitarTabPage() {
       <p className={styles.hint}>Standard tuning. Enter frets 0–24. Leave a slot blank for silence.</p>
       {!valid && <p role="alert">Frets must be between 0 and 24.</p>}
       {storageError && <p role="alert">This browser couldn’t save the draft. Download your tab to keep it.</p>}
+      <section id="guitar-tab-preview" className={styles.preview_panel} aria-label="Tab preview" hidden={!showPreview}>
+        {showPreview && (valid
+          ? <pre className={styles.preview} tabIndex={0} aria-label="Formatted tablature">{exportTab(draft)}</pre>
+          : <p className={styles.hint}>Fix the highlighted frets to see the preview.</p>)}
+      </section>
       <div className={styles.measures} ref={editor}>
         {measures.map((measure, index) => <table className={styles.measure} key={index}>
           <caption>Measure {index + 1}</caption>

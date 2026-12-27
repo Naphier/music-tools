@@ -53,6 +53,7 @@ async function main() {
     }
     res.setHeader('Content-Type', 'text/html')
     const session = /signedIn=1/.test(req.headers.cookie || '') ? {currentUser: user} : {}
+    session.features = {guitarTab: !/guitarTab=off/.test(req.headers.cookie || '')}
     res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
   })
   let browser
@@ -759,11 +760,23 @@ async function main() {
     assert.equal(await tabEditor.getByRole('textbox', {name: 'Tab title'}).inputValue(), 'Tab draft')
     assert.equal(await highE.inputValue(), '12')
     assert.equal(await secondMeasure.inputValue(), '24')
+    const previewButton = tabEditor.getByRole('button', {name: 'Preview', exact: true})
+    const preview = tabEditor.getByRole('region', {name: 'Tab preview', exact: true})
+    await previewButton.click()
+    const formatted = preview.locator('pre')
+    await formatted.waitFor()
+    await highE.fill('11')
+    assert.match(await formatted.textContent(), /e[|]11-/)
+    await highE.fill('25')
+    await preview.getByText('Fix the highlighted frets to see the preview.').waitFor()
+    assert.equal(await formatted.count(), 0)
+    await highE.fill('12')
     const download = studioPage.waitForEvent('download')
     await downloadTab.click()
     const exported = await download
     assert.equal(exported.suggestedFilename(), 'guitar-tab.txt')
     const written = fs.readFileSync(await exported.path(), 'utf8').trimEnd().split('\n')
+    assert.equal((await formatted.textContent()).trimEnd(), written.join('\n'))
     assert.equal(written[0], 'Tab draft')
     assert.equal(written[2], 'e|12-' + '-'.repeat(21) + '|' + '-'.repeat(24) + '|')
     assert.equal(written[3], 'B|0--' + '-'.repeat(21) + '|' + '-'.repeat(24) + '|')
@@ -772,6 +785,9 @@ async function main() {
     await studioPage.setViewportSize({width: 320, height: 844})
     assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await studioPage.screenshot({path: path.join(out, 'guitar-tab-mobile.png')})
+    assert.ok(await formatted.evaluate(pre => pre.scrollWidth > pre.clientWidth), 'wide preview scrolls inside its panel')
+    await tabEditor.getByRole('button', {name: 'Hide preview'}).click()
+    await preview.waitFor({state: 'hidden'})
     studioPage.once('dialog', dialog => dialog.dismiss())
     await tabEditor.getByRole('button', {name: 'New tab', exact: true}).click()
     assert.equal(await secondMeasure.inputValue(), '24')
@@ -781,6 +797,15 @@ async function main() {
     assert.equal(await secondMeasure.count(), 0)
 
     await studio.close()
+
+    const prd = await browser.newContext()
+    await prd.addCookies([{name: 'guitarTab', value: 'off', url: base}])
+    const prdPage = await prd.newPage()
+    await prdPage.goto(base + '/guitar-tab')
+    await prdPage.getByRole('heading', {name: 'Not found'}).waitFor()
+    assert.equal(await prdPage.getByRole('link', {name: 'Guitar Tab', exact: true}).count(), 0)
+    assert.equal(await prdPage.getByRole('region', {name: 'Guitar tab editor'}).count(), 0)
+    await prd.close()
 
     const context = await browser.newContext({viewport: {width: 1280, height: 900}})
     const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message))

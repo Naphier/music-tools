@@ -27,7 +27,7 @@ const navigationGroups = [
     ["/drum-machine", "Drum Machine", "grid"],
     ["/piano-synth", "Piano Synthesizer", "waveform"],
     ["/chord-sheet", "Chord Sheet", "sheet"],
-    ["/guitar-tab", "Guitar Tab", "tab"],
+    ["/guitar-tab", "Guitar Tab", "tab", "guitarTab"],
   ]],
   ["Reference", [
     ["/scales", "Scales", "frets"],
@@ -94,7 +94,7 @@ export default class Header extends React.Component {
         <nav aria-label="Music tools" className={styles.tool_groups}>
           {navigationGroups.map(([title, links]) => <section key={title} aria-label={title}>
             {menuOpen && <h3>{title}</h3>}
-            <ul>{links.map(navigationLink)}</ul>
+            <ul>{links.filter(([, , , feature]) => !feature || this.props.features?.[feature] === true).map(navigationLink)}</ul>
           </section>)}
           <section className={styles.secondary_section} aria-label="Site links and appearance">
             <ul>
