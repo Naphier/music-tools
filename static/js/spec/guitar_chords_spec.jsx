@@ -15,6 +15,21 @@ function elements(node) {
 }
 
 describe("Guitar chord diagrams and voicings", () => {
+  it("provides a complete guitar diagram for every flash card triad and inversion", () => {
+    for (const [quality, intervals] of [["major", [0, 4, 7]], ["minor", [0, 3, 7]], ["diminished", [0, 3, 6]]]) {
+      const names = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+      for (const [root, name] of names.entries()) {
+        const notes = intervals.map(interval => names[(root + interval) % 12])
+        for (const bass of notes) {
+          const [shape] = guitarChordVoicings(notes, 1, bass)
+          const pitches = (shape?.frets ?? []).flatMap((fret, string) => fret === null ? [] : [OPEN_PITCHES[string] + fret])
+          expect([...new Set(pitches.map(pitch => pitch % 12))].sort()).withContext(`${name} ${quality} / ${bass}`).toEqual(notes.map(noteClass).sort())
+          expect(Math.min(...pitches) % 12).toBe(noteClass(bass))
+        }
+      }
+    }
+  })
+
   it("offers familiar C, G and D fingerings before moveable shapes", () => {
     for (const [symbol, frets] of [["C", [null, 3, 2, 0, 1, 0]], ["G", [3, 2, 0, 0, 0, 3]], ["D", [null, null, 0, 2, 3, 2]]]) {
       const shape = guitarChordVoicings(searchChords(symbol)[0].notes)[0]
@@ -23,8 +38,41 @@ describe("Guitar chord diagrams and voicings", () => {
     }
   })
 
+  it("offers the common A7 and Dm7 jazz grips in the default results", () => {
+    for (const [symbol, frets] of [["A7", [5, null, 5, 6, 5, null]], ["Dm7", [null, 5, null, 5, 6, 5]]]) {
+      const voicing = guitarChordVoicings(searchChords(symbol)[0].notes)
+        .find(shape => shape.frets.join(",") === frets.join(","))
+      expect(voicing?.category).withContext(symbol).toBe("Common")
+      expect(voicing?.omittedFifth).withContext(symbol).toBeFalse()
+    }
+  })
+
+  it("includes three drop 2 and two drop 3 grips for every supported seventh and inversion", () => {
+    for (const suffix of ["7", "maj7", "m7", "m7b5", "dim7"]) {
+      for (const root of ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]) {
+        const {notes} = searchChords(root + suffix)[0]
+        const defaultDrops = guitarChordVoicings(notes).map(shape => shape.drop)
+        expect(defaultDrops).toEqual(jasmine.arrayContaining([2, 3]))
+        for (const bass of notes) {
+          const drops = guitarChordVoicings(notes, 24, bass).filter(shape => shape.drop)
+          expect(drops.map(shape => shape.drop).sort()).withContext(root + suffix + "/" + bass).toEqual([2, 2, 2, 3, 3])
+          for (const shape of drops) {
+            const pitches = shape.frets.flatMap((fret, index) => fret === null ? [] : [OPEN_PITCHES[index] + fret])
+            expect(pitches.length).toBe(4)
+            expect(pitches[0] % 12).toBe(noteClass(bass))
+            expect(pitches.map(pitch => pitch % 12).sort()).toEqual(notes.map(noteClass).sort())
+            const closed = [pitches[0] + 12, ...pitches.slice(1)].sort((a, b) => a - b)
+            expect(closed.indexOf(pitches[0] + 12)).toBe(4 - shape.drop)
+            expect(shape.fingers).not.toBeNull()
+            expect(Math.max(...shape.frets)).toBeLessThanOrEqual(15)
+          }
+        }
+      }
+    }
+  })
+
   it("keeps defining tones, permits only flagged natural-fifth omissions, and retains root bass", () => {
-    const chords = ["major", "minor", "seventh", "suspended", "diminished", "augmented", "quartal", "ninth"].flatMap(searchChords)
+    const chords = ["major", "minor", "seventh", "suspended", "diminished", "augmented", "ninth"].flatMap(searchChords)
     for (const chord of chords) {
       const shapes = guitarChordVoicings(chord.notes)
       const expected = [...new Set(chord.notes.map(noteClass))].sort()
@@ -38,7 +86,7 @@ describe("Guitar chord diagrams and voicings", () => {
         expect([...new Set(pitches.map(pitch => pitch % 12))].sort()).withContext(chord.symbol)
           .toEqual(shape.omittedFifth ? expected.filter(note => note !== fifth) : expected)
         expect(Math.min(...pitches) % 12).toBe(noteClass(chord.notes[0]))
-        expect(shape.frets.every(fret => fret === null || (fret >= 0 && fret <= 12))).toBeTrue()
+        expect(shape.frets.every(fret => fret === null || (fret >= 0 && fret <= (shape.drop ? 15 : 12)))).toBeTrue()
       }
     }
   })

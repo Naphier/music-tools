@@ -2,6 +2,10 @@ import {matchesChordTones} from "st/chord_rules"
 // Frets and fingers are ordered from low E to high E. Null means muted.
 export const OPEN_PITCHES = [40, 45, 50, 55, 59, 64]
 export const STRING_NAMES = ["Low E", "A", "D", "G", "B", "High E"]
+export function guitarPitches(frets) {
+  return frets.flatMap((fret, string) => fret === null ? [] : [OPEN_PITCHES[string] + fret])
+}
+
 export function noteClass(note) {
   const normalized = note.replaceAll("♯", "#").replaceAll("♭", "b")
   const match = normalized.match(/^([A-G])([#b]*)$/)
@@ -9,10 +13,10 @@ export function noteClass(note) {
   const natural = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}[match[1]]
   return (natural + [...match[2]].reduce((n, sign) => n + (sign === "#" ? 1 : -1), 0) + 24) % 12
 }
-export function assignFingers(frets) {
+export function assignFingers(frets, maxSpan = 3) {
   const stopped = frets.map((fret, index) => ({fret, index})).filter(item => item.fret > 0)
     .sort((a, b) => a.fret - b.fret || a.index - b.index)
-  if (stopped.length && stopped.at(-1).fret - stopped[0].fret > 3) return null
+  if (stopped.length && stopped.at(-1).fret - stopped[0].fret > maxSpan) return null
   const fingers = frets.map(() => null)
   let finger = 1
   for (const {fret, index} of stopped) {
@@ -33,6 +37,7 @@ const COMMON = [
   [[null, 3, 2, 3, 3, null], [null, 2, 1, 3, 3, null]],
   [[null, 3, 2, 4, 3, null], [null, 2, 1, 4, 3, null]],
   [[null, 3, 1, 3, 3, null], [null, 2, 1, 3, 4, null]],
+  [[null, 5, null, 5, 6, 5], [null, 2, null, 1, 3, 1]], // Dm7
 
   [[null, 3, 2, 0, 1, 0], [null, 3, 2, null, 1, null]],
   [[3, 2, 0, 0, 0, 3], [2, 1, null, null, null, 3]],
@@ -45,6 +50,7 @@ const COMMON = [
 ]
 // Moveable E- and A-string forms with explicit barre fingering.
 const MOVEABLE = [
+  [[null, 0, null, 0, 1, 0], [null, 2, null, 1, 3, 1]],
   [[0, null, 0, 1, null, null], [1, null, 1, 2, null, null]],
   [[0, null, 1, 1, null, null], [1, null, 2, 3, null, null]],
   [[0, null, 0, 0, null, null], [1, null, 1, 1, null, null]],
@@ -62,6 +68,41 @@ const MOVEABLE = [
   [[null, 0, 2, 0, 1, 0], [null, 1, 3, 1, 2, 1]],
   [[null, 0, 2, 1, 2, 0], [null, 1, 3, 2, 4, 1]],
 ]
+const DROP_SEVENTH_QUALITIES = new Set(["0,4,7,10", "0,4,7,11", "0,3,7,10", "0,3,6,10", "0,3,6,9"])
+
+function seventhDropVoicings(classes, bassClass) {
+  if (classes.length !== 4 || !classes.includes(bassClass)) return []
+  const root = classes[0]
+  const degrees = classes.map(pitch => (pitch - root + 12) % 12).sort((a, b) => a - b)
+  if (!DROP_SEVENTH_QUALITIES.has(degrees.join(","))) return []
+
+  const inversion = degrees.indexOf((bassClass - root + 12) % 12)
+  const lowE = [0, 2, 3, 4], lowA = [1, 3, 4, 5]
+  // Put the familiar A-string minor grip and E-string dominant grip first.
+  const [firstDrop3, secondDrop3] = degrees[1] === 3 ? [lowA, lowE] : [lowE, lowA]
+  const stringSets = [
+    [3, firstDrop3], [2, [0, 1, 2, 3]],
+    [3, secondDrop3], [2, [1, 2, 3, 4]], [2, [2, 3, 4, 5]],
+  ]
+  return stringSets.map(([drop, strings]) => {
+    // Rotate the close voicing so the requested bass is the voice to drop.
+    const start = (inversion + drop) % 4
+    const voices = [0, 1, 2, 3].map(index => {
+      const degree = start + index
+      return degrees[degree % 4] + 12 * Math.floor(degree / 4)
+    })
+    const [dropped] = voices.splice(4 - drop, 1)
+    const offsets = [0, ...voices.map(pitch => pitch - dropped + 12)]
+    const openBass = OPEN_PITCHES[strings[0]]
+    const bassPitch = openBass + (bassClass - openBass % 12 + 12) % 12
+    const positions = strings.map((string, index) => bassPitch + offsets[index] - OPEN_PITCHES[string])
+    const octave = Math.min(...positions) < 0 ? 12 : 0
+    const frets = Array(6).fill(null)
+    strings.forEach((string, index) => { frets[string] = positions[index] + octave })
+    return {frets, fingers: assignFingers(frets, 4), drop}
+  })
+}
+
 const cache = new Map()
 export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
   const classes = [...new Set(notes.map(noteClass))]
@@ -71,23 +112,26 @@ export function guitarChordVoicings(notes, limit = 4, bassNote = notes[0]) {
   if (cache.has(key)) return cache.get(key).slice(0, limit)
   const candidates = []
   const seen = new Set()
-  const add = (frets, fingers, source = "Less common") => {
-    const pitches = frets.flatMap((fret, index) => fret === null ? [] : [OPEN_PITCHES[index] + fret])
+  const add = (frets, fingers, source = "Less common", drop) => {
+    const pitches = guitarPitches(frets)
     const actual = new Set(pitches.map(pitch => pitch % 12))
     const match = matchesChordTones(actual, classes)
     if (!match || Math.min(...pitches) % 12 !== bassClass) return
     const signature = frets.join(",")
     if (seen.has(signature)) return
     seen.add(signature)
-    candidates.push({frets, fingers, ...match, category: source === "Common" ? source : frets.every(fret => fret !== 0) ? "Moveable" : source, score: Math.max(...frets.map(f => f ?? 0)) * 2 + frets.filter(f => f === null).length})
+    candidates.push({frets, fingers, ...match, ...(drop ? {drop} : {}),
+      category: source === "Common" ? source : frets.every(fret => fret !== 0) ? "Moveable" : source,
+      score: Math.max(...frets.map(f => f ?? 0)) * 2 + frets.filter(f => f === null).length})
   }
+  seventhDropVoicings(classes, bassClass).forEach(({frets, fingers, drop}) => add(frets, fingers, "Common", drop))
   COMMON.forEach(([frets, fingers]) => add(frets, fingers, "Common"))
   // Familiar open shapes are offered before moveable and generated forms.
   const familiar = candidates.length
   for (const [shape, fingers] of MOVEABLE) {
-    for (let shift = 0; shift <= 10; shift++) {
+    const lastShift = 12 - Math.max(...shape)
+    for (let shift = 0; shift <= lastShift; shift++) {
       const frets = shape.map(fret => fret === null ? null : fret + shift)
-      if (Math.max(...frets) > 12) continue
       add(frets, shift ? fingers : assignFingers(frets), shift ? "Moveable" : "Common")
     }
   }

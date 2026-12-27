@@ -14,6 +14,8 @@ import {toggleActive} from "st/components/util"
 
 import styles from "./header.module.css"
 
+const MENU_STORAGE_KEY = "napland:navigation"
+
 const navigationGroups = [
   ["Training", [
     ["/", "Staff", "keyboard"],
@@ -23,7 +25,9 @@ const navigationGroups = [
   ["Practice", [
     ["/play-along", "Play Along", "play"],
     ["/drum-machine", "Drum Machine", "grid"],
+    ["/piano-synth", "Piano Synthesizer", "waveform"],
     ["/chord-sheet", "Chord Sheet", "sheet"],
+    ["/guitar-tab", "Guitar Tab", "tab"],
   ]],
   ["Reference", [
     ["/scales", "Scales", "frets"],
@@ -41,9 +45,10 @@ const secondaryLinks = [
 export default class Header extends React.Component {
   constructor(props) {
     super(props)
-    this.state = {
-      menuOpen: !globalThis.window?.matchMedia?.("(max-width: 760px)").matches
-    }
+    let preference
+    try { preference = localStorage.getItem(MENU_STORAGE_KEY) } catch {}
+    const desktop = !globalThis.window?.matchMedia?.("(max-width: 760px)").matches
+    this.state = {menuOpen: preference === "open" || (preference !== "closed" && desktop)}
   }
 
   renderAccountLinks(layout) {
@@ -74,7 +79,7 @@ export default class Header extends React.Component {
       <button ref={this.menuButton ||= React.createRef()} className={styles.menu_toggle} type="button"
         aria-label={this.state.menuOpen ? "Close navigation" : "Open navigation"}
         aria-controls="tool-navigation" aria-expanded={this.state.menuOpen}
-        onClick={() => this.setState({menuOpen: !this.state.menuOpen})}>
+        onClick={() => this.setMenuOpen(!menuOpen)}>
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 6h18M3 12h18M3 18h18" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
@@ -103,7 +108,12 @@ export default class Header extends React.Component {
   }
 
   closeMenu() {
-    this.setState({menuOpen: false}, () => this.menuButton.current?.focus())
+    this.setMenuOpen(false, () => this.menuButton.current?.focus())
+  }
+
+  setMenuOpen(menuOpen, callback) {
+    try { localStorage.setItem(MENU_STORAGE_KEY, menuOpen ? "open" : "closed") } catch {}
+    this.setState({menuOpen}, callback)
   }
 
   renderMidiButton() {

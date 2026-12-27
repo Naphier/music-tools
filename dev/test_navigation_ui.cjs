@@ -11,6 +11,19 @@ const out = path.join(root, 'dev/out/navigation-review')
 const user = {id: 1, username: 'sean', displayName: 'Sean'}
 const errors = []
 
+async function assertKeyboardFits(keyboard, keySelector, count) {
+  const keys = keyboard.locator(keySelector)
+  assert.equal(await keys.count(), count, 'all pitches are rendered')
+  const [scrollWidth, clientWidth] = await keyboard.evaluate(element => [element.scrollWidth, element.clientWidth])
+  assert.equal(scrollWidth, clientWidth, 'keyboard fits without horizontal scrolling')
+  const bounds = await keyboard.boundingBox()
+  for (const key of await keys.all()) {
+    const box = await key.boundingBox()
+    assert.ok(box.width > 0 && box.x >= bounds.x - 0.1 && box.x + box.width <= bounds.x + bounds.width + 0.1,
+      'each key is fully inside the keyboard')
+  }
+}
+
 async function main() {
   fs.mkdirSync(out, {recursive: true})
   const {buildAssets} = await import('./build_assets.mjs')
@@ -53,7 +66,7 @@ async function main() {
       ['mobile-dark', {width: 390, height: 844}, 'dark', true],
       ['mobile-light', {width: 390, height: 844}, 'light', true],
     ]) {
-      const context = await browser.newContext({viewport, colorScheme: theme})
+      const context = await browser.newContext({viewport, colorScheme: theme, hasTouch: viewport.width < 761})
       await context.addInitScript(() => localStorage.setItem('napland:theme', 'system'))
       if (signedIn) await context.addCookies([{name: 'signedIn', value: '1', url: base}])
       const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message))
@@ -98,6 +111,15 @@ async function main() {
       await header.getByRole('button', {name: 'Open navigation', exact: true}).waitFor()
       const toolRail = header.getByRole('complementary', {name: 'Tools and settings'})
       assert.equal((await toolRail.boundingBox()).width, 52)
+      await page.reload()
+      await header.getByRole('button', {name: 'Open navigation', exact: true}).waitFor()
+      assert.equal((await toolRail.boundingBox()).width, 52)
+      await header.getByRole('button', {name: 'Open navigation', exact: true}).click()
+      await page.reload()
+      const closeNavigation = header.getByRole('button', {name: 'Close navigation', exact: true}).first()
+      await closeNavigation.waitFor()
+      assert.ok((await toolRail.boundingBox()).width > 52)
+      await closeNavigation.click()
       const scalesLink = toolRail.getByRole('link', {name: 'Scales', exact: true})
       assert.equal(await scalesLink.textContent(), '')
       assert.equal(await scalesLink.getAttribute('title'), 'Scales')
@@ -118,7 +140,7 @@ async function main() {
         assert.equal(await control.evaluate(element => getComputedStyle(element).borderTopWidth), '0px')
         assert.notEqual(await control.evaluate(element => getComputedStyle(element).backgroundImage), 'none')
       }
-      await scalePicker.fill('minor pent')
+      await scalePicker.fill('PENT minor')
       const filtered = page.getByRole('option', {name: 'Minor pentatonic', exact: true})
       await filtered.waitFor()
       assert.equal(await page.getByRole('listbox').getByRole('option').count(), 1)
@@ -142,8 +164,81 @@ async function main() {
       assert.equal(await scalePicker.inputValue(), 'Dorian')
       await page.locator('main select').first().selectOption('piano')
       const piano = page.getByRole('group', {name: /Two-octave piano/})
+      await assertKeyboardFits(piano, '[role="img"]', 25)
       assert.equal((await piano.getByRole('img').nth(0).boundingBox()).height, 312.5)
       assert.equal((await piano.getByRole('img').nth(1).boundingBox()).height, 195.3125)
+      // Observe the real Web Audio output without changing its path to the speakers.
+      await page.evaluate(() => {
+        const nativeConnect = AudioNode.prototype.connect
+        AudioNode.prototype.connect = function(destination, ...args) {
+          if (this instanceof DynamicsCompressorNode && destination === this.context.destination) {
+            window.pianoMeter = this.context.createAnalyser()
+            nativeConnect.call(this, window.pianoMeter)
+          }
+          return nativeConnect.call(this, destination, ...args)
+        }
+      })
+      await toolRail.getByRole('link', {name: 'Piano Synthesizer', exact: true}).click()
+      await page.waitForURL(base + '/piano-synth')
+      const voice = page.getByRole('combobox', {name: 'Voice', exact: true})
+      await voice.waitFor()
+      assert.equal(await voice.inputValue(), 'Grand Piano')
+      await voice.fill('unavailable')
+      await page.getByRole('status').filter({hasText: 'No matching voices'}).waitFor()
+      await voice.fill('LEAD square')
+      const voiceResult = page.getByRole('option', {name: 'Square Lead', exact: true})
+      await voiceResult.waitFor()
+      assert.equal(await page.getByRole('listbox').getByRole('option').count(), 1)
+      await page.screenshot({path: path.join(out, name + '-synth-search.png')})
+      if (viewport.width < 761) await voiceResult.tap()
+      else await voice.press('Enter')
+      assert.equal(await voice.inputValue(), 'Square Lead')
+      assert.equal(await page.evaluate(() => typeof window.pianoMeter), 'undefined', 'search does not play any notes')
+
+      const synthKeyboard = page.getByRole('group', {name: 'Piano keyboard, C3 to C5'})
+      const c = synthKeyboard.locator('[data-key-label="C3"]')
+      await assertKeyboardFits(synthKeyboard, '[data-note]', 25)
+      assert.equal(await c.evaluate(key => getComputedStyle(key, '::before').userSelect), 'none')
+      assert.equal(await synthKeyboard.evaluate(keyboard => getComputedStyle(keyboard).touchAction), 'none')
+      await page.screenshot({path: path.join(out, name + '-synth.png')})
+      const audioIsPlaying = async playing => page.waitForFunction(expected => {
+        if (!window.pianoMeter) return false
+        const signal = new Float32Array(window.pianoMeter.fftSize)
+        window.pianoMeter.getFloatTimeDomainData(signal)
+        return signal.some(sample => Math.abs(sample) > .005) === expected
+      }, playing, {timeout: 4000})
+
+      if (viewport.width < 761) {
+        const session = await context.newCDPSession(page)
+        const e = synthKeyboard.locator('[data-key-label="E3"]')
+        const boxes = await Promise.all([c.boundingBox(), e.boundingBox()])
+        const touches = boxes.map((box, id) => ({id, x: box.x + box.width / 2, y: box.y + box.height * .85}))
+        await session.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: touches})
+        await audioIsPlaying(true)
+        assert.match(await c.getAttribute('class'), /keyboard_active/)
+        assert.match(await e.getAttribute('class'), /keyboard_active/)
+        assert.equal(await page.evaluate(() => getSelection().toString()), '')
+        await session.send('Input.dispatchTouchEvent', {type: 'touchCancel', touchPoints: []})
+        await audioIsPlaying(false)
+        await session.detach()
+      } else {
+        await synthKeyboard.focus()
+        await page.keyboard.down('z')
+        await audioIsPlaying(true)
+        assert.match(await c.getAttribute('class'), /keyboard_active/)
+        await page.keyboard.up('z')
+        await audioIsPlaying(false)
+        const box = await c.boundingBox()
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height * .85)
+        await page.mouse.down()
+        await audioIsPlaying(true)
+        await page.mouse.move(box.x - 4, box.y + box.height + 4)
+        await page.mouse.up()
+        await audioIsPlaying(false)
+      }
+      assert.doesNotMatch(await c.getAttribute('class'), /keyboard_active/)
+      await scalesLink.click()
+      await page.waitForFunction(() => window.pianoMeter.context.state === 'closed')
       if (signedIn) {
         await page.goto(base + '/')
         const saved = page.waitForResponse(response => response.url().endsWith('/trainer-preferences.json'))
@@ -174,7 +269,14 @@ async function main() {
     await studioPage.getByRole('heading', {name: 'Settings', exact: true}).waitFor({state: 'detached'})
     await session.locator('[class*="grand_staff"]').waitFor()
     assert.equal(await session.locator('[class*="cleff"]').count(), 2)
+    await studioPage.getByRole('banner').getByRole('button', {name: 'Close navigation', exact: true}).first().click()
+    await assertKeyboardFits(session.locator('.keyboard'), '[data-note]', 49)
     await studioPage.screenshot({path: path.join(out, 'royal-blue-grand.png')})
+    await studioPage.setViewportSize({width: 390, height: 844})
+    await assertKeyboardFits(session.locator('.keyboard'), '[data-note]', 49)
+    await session.locator('.keyboard').scrollIntoViewIfNeeded()
+    await studioPage.screenshot({path: path.join(out, 'grand-mobile-keyboard.png')})
+    await studioPage.setViewportSize({width: 1280, height: 850})
     await studioPage.goto(base + '/chord-lab?frets=x,3,2,0,1,0&chord=C')
     const fretboard = studioPage.getByRole('region', {name: 'Fretboard', exact: true})
     const matches = studioPage.getByRole('region', {name: 'Chord Matches'})
@@ -187,6 +289,42 @@ async function main() {
     await studioPage.getByRole('button', {name: 'Options'}).click()
     await studioPage.getByRole('dialog', {name: 'Options'}).waitFor()
     await studioPage.keyboard.press('Escape')
+    await studioPage.goto(base + '/chord-lab?frets=x,4,3,3,2,1')
+    const minorInversion = matches.getByRole('tab', {name: /^B♭m\/D♭/})
+    await minorInversion.waitFor()
+    assert.equal(await minorInversion.getAttribute('aria-selected'), 'true')
+    assert.match(await minorInversion.textContent(), /B♭ · D♭ · F/)
+    await matches.getByText('1 · ♭3 · 5', {exact: true}).waitFor()
+    assert.equal(await matches.getByRole('tab', {name: /Q♭4/}).count(), 0)
+    await studioPage.screenshot({path: path.join(out, 'chord-lab-standard-inversion.png')})
+
+    await studioPage.goto(base + '/chord-reference')
+    const chordSearch = studioPage.getByLabel('Search chords', {exact: true})
+    await chordSearch.fill('quartal')
+    await studioPage.getByRole('status').filter({hasText: 'No chords matched'}).waitFor()
+    for (const [symbol, frets] of [['A7', '5,x,5,6,5,x'], ['Dm7', 'x,5,x,5,6,5']]) {
+      await chordSearch.fill(symbol)
+      const shape = studioPage.locator(`a[href="/chord-lab?frets=${frets}&chord=${symbol}"]`)
+      await shape.waitFor()
+      assert.equal(await shape.getAttribute('aria-label'), `Open ${symbol} in Chord Lab`)
+      if (symbol === 'A7') {
+        await studioPage.getByText('Drop 2', {exact: true}).first().waitFor()
+        await studioPage.getByText('Drop 3', {exact: true}).first().waitFor()
+      }
+      await shape.scrollIntoViewIfNeeded()
+      await studioPage.screenshot({path: path.join(out, `chord-reference-${symbol}.png`)})
+    }
+    for (const symbol of ['Cmaj7/E', 'Dm7/F', 'Bm7b5/D', 'Cdim7/A']) {
+      await chordSearch.fill(symbol)
+      await studioPage.getByRole('heading', {name: symbol.replace('b5', '♭5'), exact: true}).waitFor()
+      assert.equal(await studioPage.getByText('Drop 2', {exact: true}).count(), 3)
+      assert.equal(await studioPage.getByText('Drop 3', {exact: true}).count(), 2)
+    }
+    await studioPage.screenshot({path: path.join(out, 'chord-reference-drop-inversions.png')})
+    await studioPage.getByRole('link', {name: 'Open Cdim7/A in Chord Lab', exact: true}).first().click()
+    const diminishedInversion = matches.getByRole('tab', {name: /^Cdim7\/A/})
+    await diminishedInversion.waitFor()
+    assert.equal(await diminishedInversion.getAttribute('aria-selected'), 'true')
     await studioPage.goto(base + '/chord-sheet')
     await studioPage.getByRole('heading', {name: 'Chord Sheet Maker'}).waitFor()
     await studioPage.screenshot({path: path.join(out, 'royal-blue-chord-sheet.png')})
@@ -200,6 +338,448 @@ async function main() {
     await studioPage.getByRole('heading', {name: 'Play Along', exact: true}).waitFor()
     await studioPage.getByRole('navigation', {name: 'Song library'}).getByRole('link', {name: 'Recently played'}).click()
     await studioPage.getByRole('heading', {name: 'Recently played', exact: true}).waitFor()
+
+    await studioPage.goto(base + '/flash-cards/note-math')
+    await studioPage.evaluate(() => {
+      window.cardNotes = []
+      window.cancelledCardNotes = 0
+      const {start, stop} = OscillatorNode.prototype
+      const notes = new WeakMap()
+      OscillatorNode.prototype.start = function(time) {
+        const note = {pitch: Math.round(69 + 12 * Math.log2(this.frequency.value / 440)), time}
+        notes.set(this, note)
+        window.cardNotes.push(note)
+        return start.call(this, time)
+      }
+      OscillatorNode.prototype.stop = function(time) {
+        if (time !== undefined) notes.get(this).end = time
+        else window.cancelledCardNotes++
+        return stop.call(this, time)
+      }
+    })
+    const openPitches = [40, 45, 50, 55, 59, 64]
+    const intervalSteps = {2: 2, 3: 4, 4: 5, 5: 7, 6: 9, 7: 11}
+    async function checkPlayback(pitches, sequential = false) {
+      if (pitches.length) await studioPage.waitForFunction(count => window.cardNotes.length >= count, pitches.length)
+      const played = await studioPage.evaluate(() => window.cardNotes.splice(0))
+      assert.deepEqual(played.map(note => note.pitch), pitches)
+      // Oscillator stop includes the piano voice's 140ms release tail.
+      const scheduledDuration = sequential ? .66 : 1.06
+      for (const note of played) assert.ok(Math.abs(note.end - note.time - scheduledDuration) < .001, 'answer note duration')
+      if (sequential) assert.ok(Math.abs(played[1].time - played[0].time - .62) < .001, 'interval note spacing')
+      else if (pitches.length) assert.equal(new Set(played.map(note => note.time)).size, 1, 'chord notes start together')
+    }
+    const exercise = studioPage.getByRole('combobox', {name: 'Flash card exercise'})
+    const instrument = studioPage.getByRole('combobox', {name: 'Flash card instrument'})
+    const muteAudio = studioPage.getByRole('button', {name: 'Mute answer audio', exact: true})
+    const card = studioPage.locator('[class*="card_row"] > div').first()
+    const currentInterval = async () => intervalSteps[(await card.innerText()).match(/^([2-7]) of D/)[1]]
+    const skip = studioPage.getByRole('button', {name: 'Skip', exact: true})
+    const answers = studioPage.locator('[class*="card_options"] > button')
+    const answerWidths = () => answers.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width))
+    async function skipCard(expectedAnswers) {
+      await skip.waitFor()
+      const before = await card.elementHandle()
+      await skip.click()
+      await studioPage.waitForFunction(previous => !previous.isConnected, before)
+      assert.equal(await answers.count(), expectedAnswers)
+      assert.ok(new Set(await answerWidths()).size <= 1, 'answer buttons use equal widths')
+    }
+    await skipCard(12)
+    await checkPlayback([])
+    const semitones = await currentInterval()
+    const previousNoteCard = await card.elementHandle()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'false')
+    await answers.nth((2 + semitones) % 12).click()
+    await checkPlayback([62, 62 + semitones], true)
+    await muteAudio.click()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'true')
+    assert.equal(await studioPage.evaluate(() => window.cancelledCardNotes), 2, 'muting cancels playing and queued notes')
+    await studioPage.waitForFunction(previous => !previous.isConnected, previousNoteCard)
+    const mutedCard = await card.elementHandle()
+    const mutedInterval = await currentInterval()
+    await answers.nth((2 + mutedInterval) % 12).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, mutedCard)
+    await checkPlayback([])
+    await studioPage.setViewportSize({width: 390, height: 844})
+    await studioPage.screenshot({path: path.join(out, 'flash-card-muted-mobile.png')})
+    await studioPage.setViewportSize({width: 1280, height: 850})
+    await muteAudio.click()
+    const noteMathWidth = (await answerWidths())[0]
+    const cardStyle = await card.evaluate(element => {
+      const style = getComputedStyle(element)
+      return [parseFloat(style.borderTopLeftRadius), style.boxShadow]
+    })
+    assert.ok(cardStyle[0] > 5)
+    assert.notEqual(cardStyle[1], 'none')
+    await studioPage.screenshot({path: path.join(out, 'flash-card-note-math.png')})
+    const settingsButton = studioPage.getByRole('button', {name: 'Settings', exact: true})
+    assert.equal(await settingsButton.locator('svg path').getAttribute('transform'), null)
+    const flashSettings = studioPage.getByRole('dialog', {name: 'Settings'})
+    await settingsButton.click()
+    assert.equal(await flashSettings.getByRole('checkbox', {name: 'Virtual MIDI Keyboard'}).count(), 0)
+    await flashSettings.getByRole('button', {name: 'Close settings'}).click()
+    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Notes', 'Guitar', 'Piano'])
+    const promptBeforePiano = await card.innerText()
+    await instrument.selectOption('piano')
+    await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=piano')
+    const pianoAnswers = studioPage.getByRole('group', {name: 'Piano answers'})
+    await pianoAnswers.waitFor()
+    assert.equal(await answers.count(), 0)
+    assert.equal(await card.innerText(), promptBeforePiano, 'switching inputs keeps the current card')
+    await assertKeyboardFits(pianoAnswers, 'button[data-note]', 24)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-piano-desktop.png')})
+    await studioPage.setViewportSize({width: 390, height: 844})
+    await assertKeyboardFits(pianoAnswers, 'button[data-note]', 24)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-piano-mobile.png')})
+
+    const pianoCard = await card.elementHandle()
+    await pianoAnswers.getByRole('button', {name: 'D4', exact: true}).press('Space')
+    assert.ok(await pianoCard.evaluate(previous => previous.isConnected), 'the root is an incorrect piano answer')
+    await checkPlayback([])
+    const steps = intervalSteps[(await card.innerText()).match(/^(\d) of D/)[1]]
+    const targetKey = pianoAnswers.getByRole('button').nth(12 + (2 + steps) % 12)
+    const keyBounds = await targetKey.boundingBox()
+    const touch = await studio.newCDPSession(studioPage)
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{
+      x: keyBounds.x + keyBounds.width / 2, y: keyBounds.y + keyBounds.height * .85,
+    }]})
+    await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []})
+    await touch.detach()
+    await studioPage.waitForFunction(previous => !previous.isConnected, pianoCard)
+    await checkPlayback([62, 62 + steps], true)
+    await skipCard(0)
+    await checkPlayback([])
+    await studioPage.setViewportSize({width: 1280, height: 850})
+
+    await muteAudio.click()
+    await exercise.selectOption('chord-identification')
+    await studioPage.waitForURL(base + '/flash-cards/chord-identification?instrument=piano')
+    const pianoPrompt = card.getByRole('group', {name: /Two-octave piano/})
+    await pianoPrompt.waitFor()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'true', 'mute follows the exercise switch')
+    await instrument.selectOption('')
+    await studioPage.waitForURL(base + '/flash-cards/chord-identification')
+    await answers.first().click()
+    await skipCard(7)
+    assert.equal((await answerWidths())[0], noteMathWidth)
+    await settingsButton.click()
+    await flashSettings.getByRole('button', {name: 'Select all key signatures', exact: true}).click()
+    assert.equal(await flashSettings.locator('input[type="checkbox"]:checked').count(), 12)
+    await flashSettings.getByRole('button', {name: 'Deselect all key signatures'}).click()
+    assert.equal(await flashSettings.locator('input[type="checkbox"]:checked').count(), 0)
+    await flashSettings.getByRole('button', {name: 'Close settings'}).click()
+    await studioPage.getByRole('status').filter({hasText: 'Select at least one key signature'}).waitFor()
+    assert.equal(await skip.count(), 0)
+    await settingsButton.click()
+    await flashSettings.getByRole('checkbox', {name: 'Gb', exact: true}).check()
+    await studioPage.screenshot({path: path.join(out, 'flash-card-settings.png')})
+    await flashSettings.getByRole('button', {name: 'Close settings'}).click()
+    await studioPage.setViewportSize({width: 390, height: 844})
+    await skip.waitFor()
+    const staffLines = card.locator('[class*="staff_lines"] > div')
+    assert.equal(await staffLines.count(), 5)
+    for (const line of await staffLines.all()) assert.ok((await line.boundingBox()).width > 180)
+    const notation = await card.locator('img').evaluateAll(images => images.map(img => img.getBoundingClientRect().right))
+    const cardBounds = await card.boundingBox()
+    assert.ok(notation.every(right => right <= cardBounds.x + cardBounds.width))
+    assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await studioPage.screenshot({path: path.join(out, 'flash-card-chord-mobile.png')})
+    const staffNotes = card.locator('[data-midi-note]')
+    async function findStaffCard(noteNames) {
+      for (let attempt = 0; attempt < 24; attempt++) {
+        await skipCard(7)
+        const notes = await staffNotes.evaluateAll(elements => elements.map(note => note.dataset.note.replace(/\d+$/, '')))
+        if (notes.join(',') === noteNames.join(',')) return
+      }
+      assert.fail(`Expected the staff to spell ${noteNames.join(', ')}`)
+    }
+
+    async function checkStaffAlignment() {
+      await staffNotes.locator('img[class*="primary"]').evaluateAll(images => Promise.all(images.map(img => img.decode())))
+      const geometry = await card.evaluate(prompt => {
+        const staff = prompt.querySelector('[class*="g_staff"]')
+        const staffBox = staff.getBoundingClientRect()
+        const cardBox = prompt.getBoundingClientRect()
+        const ledgerNumbers = [...staff.querySelectorAll('[class*="ledger_line"]')].map(line => {
+          const box = line.getBoundingClientRect()
+          return Math.round((box.top + box.height / 2 - staffBox.top) * 8 / staffBox.height)
+        })
+        const noteGeometry = [...staff.querySelectorAll('[data-midi-note]')].map(note => {
+          const [, letter, octave] = note.dataset.note.match(/^([A-G])[b#]?(\d+)$/)
+          const step = 45 - (Number(octave) * 7 + 'CDEFGAB'.indexOf(letter))
+          const box = note.querySelector('img').getBoundingClientRect()
+          const centerError = box.top + box.height / 2 - (staffBox.top + step * staffBox.height / 8)
+          return {step, centerError, fitsCard: box.top >= cardBox.top && box.bottom <= cardBox.bottom}
+        })
+        return {ledgerNumbers, noteGeometry}
+      })
+      const expectedLedgers = new Set()
+      for (const note of geometry.noteGeometry) {
+        assert.ok(Math.abs(note.centerError) < 1.5, 'notehead center is aligned with its written pitch')
+        assert.ok(note.fitsCard, 'notehead stays inside the card')
+        for (let step = -2; step >= note.step; step -= 2) expectedLedgers.add(step)
+        for (let step = 10; step <= note.step; step += 2) expectedLedgers.add(step)
+      }
+      assert.deepEqual(new Set(geometry.ledgerNumbers), expectedLedgers)
+    }
+
+    await findStaffCard(['Cb', 'Eb', 'Gb'])
+    await checkStaffAlignment()
+    const beforeFlat = await card.elementHandle()
+    await studioPage.getByRole('button', {name: 'B', exact: true}).click()
+    await studioPage.getByRole('button', {name: 'Major', exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeFlat)
+    await checkPlayback([])
+    await muteAudio.click()
+
+    // Use C major to give both ledger directions consistent coverage. Root
+    // position supplies C5, and inversions reach A6 and higher.
+    await settingsButton.click()
+    await flashSettings.getByRole('button', {name: 'Deselect all key signatures'}).click()
+    await flashSettings.getByRole('checkbox', {name: 'C', exact: true}).check()
+    await flashSettings.getByRole('button', {name: 'Close settings'}).click()
+
+    async function checkLedgerLines(side) {
+      for (let attempt = 0; attempt < 32; attempt++) {
+        await skipCard(7)
+        const lines = await card.locator('[class*="ledger_line"]').evaluateAll((elements, direction) => elements.flatMap(line => {
+          const bounds = line.getBoundingClientRect()
+          const staff = line.parentElement.getBoundingClientRect()
+          const prompt = line.closest('[class*="flash_card"]').getBoundingClientRect()
+          const above = bounds.bottom <= staff.top
+          const below = bounds.top >= staff.bottom
+          if (!(direction === 'above' ? above : below)) return []
+          return [{width: bounds.width, height: bounds.height, fitsCard: bounds.top >= prompt.top && bounds.bottom <= prompt.bottom}]
+        }), side)
+        if (!lines.length) continue
+        assert.ok(lines.every(line => line.width > 0 && line.height > 0 && line.fitsCard), `ledger lines ${side} the staff are visible inside the card`)
+        await checkStaffAlignment()
+        await studioPage.screenshot({path: path.join(out, `flash-card-ledger-${side}.png`)})
+        await studioPage.setViewportSize({width: 1280, height: 850})
+        await checkStaffAlignment()
+        await studioPage.screenshot({path: path.join(out, `flash-card-ledger-${side}-desktop.png`)})
+        await studioPage.setViewportSize({width: 390, height: 844})
+        return
+      }
+      assert.fail(`Expected a ledger line ${side} the staff`)
+    }
+
+    const answerInput = studioPage.getByRole('combobox', {name: 'Chord answer input'})
+    const checkChord = studioPage.getByRole('button', {name: 'Check chord', exact: true})
+    const clearChord = studioPage.getByRole('button', {name: 'Clear', exact: true})
+    const pianoInput = studioPage.getByRole('group', {name: /Two-octave piano/})
+    async function selectPianoVoicing(pitches) {
+      for (const pitch of pitches) await pianoInput.locator(`button[data-pitch="${pitch}"]`).click()
+    }
+    async function submitVoicing(expectedSound) {
+      const previous = await card.elementHandle()
+      await checkChord.click()
+      await studioPage.waitForFunction(element => !element.isConnected, previous)
+      await checkPlayback(expectedSound)
+      assert.equal(await checkChord.isDisabled(), true, 'advancing clears the entered chord')
+    }
+
+    await findStaffCard(['D', 'F', 'A'])
+    await instrument.selectOption('')
+    await answerInput.selectOption('piano')
+    await pianoInput.waitFor()
+    assert.equal(await staffNotes.count(), 3)
+    assert.equal(await answers.count(), 0)
+    await assertKeyboardFits(pianoInput, 'button[data-pitch]', 25)
+    assert.equal(await checkChord.isDisabled(), true)
+    await selectPianoVoicing([50, 53])
+    await checkChord.click()
+    await studioPage.getByRole('status').filter({hasText: 'Check the chord tones.'}).waitFor()
+    await checkPlayback([])
+    await clearChord.click()
+    assert.equal(await pianoInput.getByRole('button', {pressed: true}).count(), 0)
+    assert.equal(await checkChord.isDisabled(), true)
+    await selectPianoVoicing([57, 62, 65])
+    await studioPage.screenshot({path: path.join(out, 'flash-card-staff-piano-input.png')})
+    await submitVoicing([62, 65, 69])
+
+    await answerInput.selectOption('')
+    await findStaffCard(['D', 'F', 'A'])
+    await answerInput.selectOption('guitar')
+    const guitarInput = studioPage.getByRole('region', {name: 'Guitar fretboard'})
+    await guitarInput.waitFor()
+    assert.equal(await staffNotes.count(), 3)
+    assert.ok(await guitarInput.evaluate(board => board.scrollWidth <= board.clientWidth), 'answer fretboard fits on mobile')
+    for (const fret of [/^D open,/, /^G fret 2,/, /^B fret 3,/, /^High E fret 1,/]) {
+      await guitarInput.getByRole('button', {name: fret}).click()
+    }
+    assert.equal(await guitarInput.getByRole('button', {pressed: true}).count(), 4)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-staff-guitar-input.png')})
+    await submitVoicing([62, 65, 69])
+    await answerInput.selectOption('')
+
+    await findStaffCard(['D', 'F', 'A'])
+    await studioPage.setViewportSize({width: 1280, height: 850})
+    await checkStaffAlignment()
+    await studioPage.screenshot({path: path.join(out, 'flash-card-d-minor-desktop.png')})
+    async function checkPianoPrompt(expectedPitches) {
+      await pianoPrompt.waitFor()
+      await assertKeyboardFits(pianoPrompt, '[data-pitch]', 25)
+      const highlighted = pianoPrompt.getByRole('img', {name: /highlighted/})
+      assert.deepEqual(await highlighted.evaluateAll(keys => keys.map(key => Number(key.dataset.pitch))), expectedPitches)
+      assert.equal(await pianoPrompt.getByRole('button').count(), 0, 'Piano is a display in this exercise')
+      assert.equal(await answers.count(), 7)
+    }
+    await instrument.selectOption('piano')
+    await checkPianoPrompt([62, 65, 69])
+    assert.equal(await answerInput.count(), 0)
+    assert.deepEqual(await pianoPrompt.getByRole('img', {name: /highlighted/}).allTextContents(), ['D4', 'F4', 'A4'])
+    await studioPage.screenshot({path: path.join(out, 'flash-card-chord-piano-desktop.png')})
+    const beforeMinor = await card.elementHandle()
+    await studioPage.getByRole('button', {name: 'D', exact: true}).click()
+    await studioPage.getByRole('button', {name: 'Major', exact: true}).click()
+    assert.ok(await beforeMinor.evaluate(previous => previous.isConnected), 'wrong quality stays on the same chord')
+    await checkPlayback([])
+    await studioPage.getByRole('button', {name: 'D', exact: true}).click()
+    await studioPage.getByRole('button', {name: 'Minor', exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeMinor)
+    await checkPlayback([62, 65, 69])
+    await instrument.selectOption('')
+    await studioPage.setViewportSize({width: 390, height: 844})
+
+    await checkLedgerLines('below')
+    await settingsButton.click()
+    await flashSettings.getByRole('checkbox', {name: 'Enabled'}).check()
+    await flashSettings.getByRole('button', {name: 'Close settings'}).click()
+    await checkLedgerLines('above')
+    const pitchedInversion = () => staffNotes.evaluateAll(notes => notes.map(note => Number(note.dataset.midiNote)))
+    const invertedChord = await pitchedInversion()
+    const classes = invertedChord.map(pitch => pitch % 12)
+    const [targetBass, alternateBass, topTone] = classes
+    await answerInput.selectOption('piano')
+    await selectPianoVoicing([48 + alternateBass, 60 + targetBass, 60 + topTone])
+    await checkChord.click()
+    await studioPage.getByRole('status').filter({hasText: 'Match the lowest note on the staff.'}).waitFor()
+    await checkPlayback([])
+    await clearChord.click()
+    await selectPianoVoicing([48 + targetBass, 60 + alternateBass, 60 + topTone])
+    await submitVoicing(invertedChord)
+    await answerInput.selectOption('')
+    await checkLedgerLines('above')
+    const inversionPitches = await pitchedInversion()
+    await instrument.selectOption('piano')
+    await checkPianoPrompt(inversionPitches)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-chord-piano-mobile.png')})
+
+    assert.deepEqual(await exercise.locator('option').allTextContents(), ['Note Math', 'Chord Identification'])
+    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Staff', 'Guitar', 'Piano'])
+    await instrument.selectOption('guitar')
+    assert.equal(await answerInput.count(), 0)
+    const diagram = card.getByRole('img', {name: /^Guitar chord:/})
+    const shape = await diagram.getAttribute('aria-label')
+    assert.equal(await card.locator('[class*="staff_lines"]').count(), 0)
+    assert.equal(await card.getByLabel('Copy chord diagram').count(), 0)
+    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-chord-mobile.png')})
+    const guitarPitches = shape.split(': ')[1].split(', ').flatMap((string, index) => {
+      if (string.includes('muted')) return []
+      return [openPitches[index] + Number(string.match(/fret (\d+)/)?.[1] ?? 0)]
+    })
+    const pitchClasses = guitarPitches.map(pitch => pitch % 12)
+    const triads = {'0,4,7': 'M', '0,3,7': 'm', '0,3,6': 'dim'}
+    const root = pitchClasses.find(pitch => triads[[...new Set(pitchClasses.map(p => (p - pitch + 12) % 12))].sort().join(',')])
+    const quality = triads[[...new Set(pitchClasses.map(p => (p - root + 12) % 12))].sort().join(',')]
+    const rootName = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][root]
+    const beforeChord = await card.elementHandle()
+    await studioPage.getByRole('button', {name: rootName[0], exact: true}).click()
+    if (rootName.endsWith('#')) await studioPage.getByRole('button', {name: '♯', exact: true}).click()
+    await studioPage.getByRole('button', {name: {M: 'Major', m: 'Minor', dim: 'Diminished'}[quality], exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeChord)
+    await checkPlayback(guitarPitches)
+
+    await exercise.selectOption('note-math')
+    await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=guitar')
+    assert.deepEqual(await instrument.locator('option').allTextContents(), ['Notes', 'Guitar', 'Piano'])
+    const quizFretboard = studioPage.getByRole('region', {name: 'Guitar fretboard'})
+    const fretButtons = quizFretboard.getByRole('button')
+    await quizFretboard.waitFor()
+    assert.equal(await answers.count(), 0)
+    assert.equal(await fretButtons.count(), 78)
+    assert.ok(await quizFretboard.evaluate(board => board.scrollWidth <= board.clientWidth))
+    const rootPosition = quizFretboard.getByRole('button', {name: /root D(?:,|$)/})
+    const rootCell = Number(await rootPosition.getAttribute('data-position'))
+    const markedPitch = openPitches[5 - Math.floor(rootCell / 13)] + rootCell % 13
+    await rootPosition.focus()
+    await rootPosition.press((await rootPosition.getAttribute('aria-label')).includes('fret 12') ? 'ArrowLeft' : 'ArrowRight')
+    assert.equal(await rootPosition.evaluate(button => button === document.activeElement), false)
+    await rootPosition.click()
+    assert.equal(await rootPosition.getAttribute('aria-disabled'), 'true')
+    await checkPlayback([])
+    const interval = (await card.innerText()).match(/^(\d) of D/)[1]
+    const target = (2 + intervalSteps[interval]) % 12
+    const fret = (target - openPitches[5] % 12 + 12) % 12
+    const beforeNote = await card.elementHandle()
+    await quizFretboard.getByRole('button', {name: `High E ${fret ? `fret ${fret}` : 'open'}`, exact: true}).click()
+    await studioPage.waitForFunction(previous => !previous.isConnected, beforeNote)
+    await checkPlayback([markedPitch, openPitches[5] + fret], true)
+    await skipCard(0)
+    await checkPlayback([])
+    assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-note-mobile.png')})
+    await studioPage.setViewportSize({width: 1280, height: 850})
+    await studioPage.goto(base + '/flash-cards/guitar')
+    await studioPage.waitForURL(base + '/flash-cards/note-math?instrument=guitar')
+    await quizFretboard.waitFor()
+    await studioPage.screenshot({path: path.join(out, 'flash-card-guitar-note-desktop.png')})
+    await instrument.selectOption('')
+    assert.equal(await quizFretboard.count(), 0)
+    assert.equal(await answers.count(), 12)
+    await studioPage.goto(base + '/flash-cards/note-math?instrument=piano')
+    await pianoAnswers.waitFor()
+    assert.equal(await instrument.inputValue(), 'piano')
+    await studioPage.goto(base + '/flash-cards/chord-identification?instrument=piano')
+    await pianoPrompt.waitFor()
+    assert.equal(await instrument.inputValue(), 'piano')
+    await muteAudio.click()
+    await studioPage.reload()
+    assert.equal(await muteAudio.getAttribute('aria-pressed'), 'true', 'the browser remembers mute on reload')
+    await studioPage.getByRole('link', {name: 'Guitar Tab', exact: true}).click()
+    await studioPage.waitForURL(base + '/guitar-tab')
+    const tabEditor = studioPage.getByRole('region', {name: 'Guitar tab editor'})
+    const highE = tabEditor.getByRole('textbox', {name: 'Measure 1, High E string, step 1', exact: true})
+    const bString = tabEditor.getByRole('textbox', {name: 'Measure 1, B string, step 1', exact: true})
+    await tabEditor.getByRole('textbox', {name: 'Tab title'}).fill('Tab draft')
+    await highE.fill('12')
+    await highE.press('ArrowDown')
+    assert.ok(await bString.evaluate(input => input === document.activeElement))
+    await bString.fill('25')
+    await tabEditor.getByRole('alert').filter({hasText: 'Frets must be between 0 and 24.'}).waitFor()
+    const downloadTab = tabEditor.getByRole('button', {name: 'Download tab', exact: true})
+    assert.equal(await downloadTab.isDisabled(), true)
+    await bString.fill('0')
+    await tabEditor.getByRole('button', {name: 'Add measure', exact: true}).click()
+    const secondMeasure = tabEditor.getByRole('textbox', {name: 'Measure 2, Low E string, step 8', exact: true})
+    await secondMeasure.fill('24')
+    await studioPage.reload()
+    assert.equal(await tabEditor.getByRole('textbox', {name: 'Tab title'}).inputValue(), 'Tab draft')
+    assert.equal(await highE.inputValue(), '12')
+    assert.equal(await secondMeasure.inputValue(), '24')
+    const download = studioPage.waitForEvent('download')
+    await downloadTab.click()
+    const exported = await download
+    assert.equal(exported.suggestedFilename(), 'guitar-tab.txt')
+    const written = fs.readFileSync(await exported.path(), 'utf8').trimEnd().split('\n')
+    assert.equal(written[0], 'Tab draft')
+    assert.equal(written[2], 'e|12-' + '-'.repeat(21) + '|' + '-'.repeat(24) + '|')
+    assert.equal(written[3], 'B|0--' + '-'.repeat(21) + '|' + '-'.repeat(24) + '|')
+    assert.equal(written[7], 'E|' + '-'.repeat(24) + '|' + '-'.repeat(21) + '24-|')
+    await studioPage.screenshot({path: path.join(out, 'guitar-tab-desktop.png')})
+    await studioPage.setViewportSize({width: 320, height: 844})
+    assert.ok(await studioPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await studioPage.screenshot({path: path.join(out, 'guitar-tab-mobile.png')})
+    studioPage.once('dialog', dialog => dialog.dismiss())
+    await tabEditor.getByRole('button', {name: 'New tab', exact: true}).click()
+    assert.equal(await secondMeasure.inputValue(), '24')
+    studioPage.once('dialog', dialog => dialog.accept())
+    await tabEditor.getByRole('button', {name: 'New tab', exact: true}).click()
+    assert.equal(await highE.inputValue(), '')
+    assert.equal(await secondMeasure.count(), 0)
+
     await studio.close()
 
     const context = await browser.newContext({viewport: {width: 1280, height: 900}})
@@ -225,7 +805,7 @@ async function main() {
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
     assert.deepEqual(errors, [])
-    console.log('Browser review passed: desktop/mobile, light/dark, signed-in/out, navigation rail, theme choices, scale search, piano heights, preference sync, and login return flow.')
+    console.log('Browser review passed: desktop/mobile, light/dark, signed-in/out, navigation rail, theme choices, scale search, synth search and audio release, piano heights, preference sync, and login return flow.')
   } finally {
     if (browser) await browser.close()
     await new Promise(resolve => server.close(resolve))

@@ -36,7 +36,7 @@
     &.g_staff {
         .cleff {
             position: absolute;
-            left: 14px;
+            left: var(--staff-clef-inset, 14px);
             height: 165%;
             top: -28%;
         }
@@ -53,13 +53,8 @@
     .ledger_line {
         position: absolute;
         height: 2px;
-        background: var(--text-muted);
-
-        &.above {
-        }
-
-        &.below {
-        }
+        background: var(--body-color);
+        transform: translateY(-50%);
     }
 
     .lines {
@@ -95,7 +90,7 @@
 
     .key_signature {
         position: absolute;
-        left: 100px;
+        left: var(--staff-signature-inset, 100px);
         top: 0;
         bottom: 0;
 
@@ -198,7 +193,7 @@
     .staff_notes {
         position: absolute;
         top: 0;
-        left: 120px;
+        left: var(--staff-notes-inset, 120px);
         right: 0;
         bottom: 0;
 
@@ -241,13 +236,14 @@
             top: 0;
             left: 120px;
             height: 20%;
-            transform: translate(0, -47%);
+            transform: translateY(-50%);
             transition: 0.1s ease transform;
 
             &.whole_note {
             }
 
             .primary {
+                display: block;
                 height: 100%;
             }
 
@@ -257,7 +253,7 @@
 
             &.held {
                 opacity: 0.2;
-                transform: scale3d(1.1, 1.1, 1) translate(0, -47%);
+                transform: scale3d(1.1, 1.1, 1) translateY(-50%);
             }
 
             &.outside {

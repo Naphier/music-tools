@@ -13,7 +13,9 @@ import FeedbackPage from "st/components/pages/feedback_page"
 import MidiMonitorPage from "st/components/pages/midi_monitor"
 import SongsPage from "st/components/pages/songs"
 import NotFoundPage from "st/components/pages/not_found"
+import PianoSynthPage from "st/components/pages/piano_synth_page"
 import DrumMachinePage from "st/components/pages/drum_machine_page"
+import GuitarTabPage from "st/components/pages/guitar_tab_page"
 import GuitarScalesPage from "st/components/pages/guitar_scales_page"
 import ChordLabPage from "st/components/pages/chord_lab_page"
 import ChordSheetPage from "st/components/pages/chord_sheet_page"
@@ -140,9 +142,9 @@ class Layout extends React.Component {
         </Route>
 
         <Route path="/flash-cards">
-          // The key hack here is to get the page to re-render when selecting a different type due to how settings and loaded and cached
-          <Route path="note-math" element={<FlashCardPage key="note_math" exercise="note_math" {...pageProps} />} />
-          <Route path="chord-identification" element={<FlashCardPage key="chord_identification" exercise="chord_identification" {...pageProps} />} />
+          <Route path="note-math" element={<FlashCardPage key="note-math" mode="note-math" />} />
+          <Route path="chord-identification" element={<FlashCardPage key="chord-identification" mode="chord-identification" />} />
+          <Route path="guitar" element={<Navigate replace to="/flash-cards/note-math?instrument=guitar" />} />
           <Route index element={<Navigate replace to="/flash-cards/note-math" />} />
         </Route>
 
@@ -153,10 +155,12 @@ class Layout extends React.Component {
           <Route path="*" element={<SongsPage filter="invalid" {...pageProps} />} />
         </Route>
 
+        <Route path="/piano-synth" element={<PianoSynthPage />} />
         <Route path="/drum-machine" element={<DrumMachinePage {...pageProps} />} />
         <Route path="/scales" element={<GuitarScalesPage {...pageProps} />} />
         <Route path="/guitar-scales" element={<Navigate replace to="/scales" />} />
         <Route path="/chord-lab" element={<ChordLabPage {...pageProps} />} />
+        <Route path="/guitar-tab" element={<GuitarTabPage />} />
         <Route path="/chord-sheet" element={<ChordSheetPage {...pageProps} />} />
         <Route path="/chord-reference" element={<ChordReferencePage {...pageProps} />} />
         <Route path="/stats" element={<StatsPage {...pageProps} />} />

@@ -21,14 +21,15 @@ export {
   enabledRootPreset,
 } from "st/note_math_helpers.mjs"
 
-import {CardHolder} from "st/components/flash_cards/common"
+import {CardActions, CardHolder} from "st/components/flash_cards/common"
 import Keyboard from "st/components/keyboard"
+import GuitarFretboard from "st/components/guitar_fretboard"
+import {OPEN_PITCHES} from "st/guitar_chords"
 
 import * as React from "react"
 import classNames from "classnames"
 import MersenneTwister from "mersennetwister"
 import {shuffled} from "st/util"
-import settingsPanelStyles from "st/components/settings_panel.module.css"
 import flashCardStyles from "st/components/flash_cards/flash_cards.module.css"
 import staffStyles from "st/components/staff.module.css"
 
@@ -36,17 +37,18 @@ import * as types from "prop-types"
 
 export default class NoteMathExercise extends React.PureComponent {
   static exerciseName = "Note Math"
-  static exerciseId = "note_math"
 
   static propTypes = {
     settings: types.object.isRequired,
+    guitar: types.bool,
+    piano: types.bool,
+    playAnswer: types.func.isRequired,
   }
 
   static defaultSettings() {
     return {
       enabledRoots: {"D": true},
       randomizeAccidentals: false,
-      virtualMidiKeyboard: false,
       intervalAccidentals: false,
     }
   }
@@ -64,16 +66,14 @@ export default class NoteMathExercise extends React.PureComponent {
       this.props.updateSettings({...settings, ...update})
     }
 
-    renderToggle(name, label, disabled=false) {
+    renderToggle(name, label) {
       let settings = this.props.currentSettings
       return <label className={classNames(flashCardStyles.test_group, {
         [flashCardStyles.selected]: settings[name],
-        [flashCardStyles.disabled]: disabled,
       })}>
         <input
           type="checkbox"
           checked={settings[name] || false}
-          disabled={disabled}
           onChange={() => this.updateToggle(name)} />
         {label}
       </label>
@@ -87,17 +87,16 @@ export default class NoteMathExercise extends React.PureComponent {
         ACCIDENTAL_PITCHES.every(pitch => !settings.enabledRoots[SHARP_NAMES[pitch]])
 
       return <>
-        <section className={settingsPanelStyles.settings_group}>
+        <section className={flashCardStyles.settings_group}>
           <h4>Options</h4>
           <div className={flashCardStyles.option_list}>
             {this.renderToggle("randomizeAccidentals", "Randomize b/#")}
             {this.renderToggle("intervalAccidentals", "Interval Accidentals")}
-            {this.renderToggle("virtualMidiKeyboard", "Virtual MIDI Keyboard")}
           </div>
         </section>
-        <section className={settingsPanelStyles.settings_group}>
+        <section className={flashCardStyles.settings_group}>
           <h4>Root notes</h4>
-          <div className={settingsPanelStyles.button_group}>
+          <div className={flashCardStyles.settings_grid}>
             <label className={classNames(flashCardStyles.test_group, {
               [flashCardStyles.selected]: allRootsEnabled,
             })}>
@@ -162,7 +161,7 @@ export default class NoteMathExercise extends React.PureComponent {
     this.showNext(this.refreshCards())
 
     this.upListener = event => {
-      if (this.props.settings.virtualMidiKeyboard) {
+      if (this.props.guitar || this.props.piano || event.target.closest?.("input, textarea, select, dialog")) {
         return
       }
 
@@ -197,12 +196,12 @@ export default class NoteMathExercise extends React.PureComponent {
     let card = this.state.currentCard
     let errorMessage = card ? null : <strong className={flashCardStyles.no_cards_error}>Please enable some cards from settings</strong>
 
-    return <div className={classNames("note_math_exercise flash_card_exercise", {
-      [flashCardStyles.with_keyboard]: this.props.settings.virtualMidiKeyboard,
-    })}>
+    return <div className="note_math_exercise flash_card_exercise">
       {errorMessage}
       <CardHolder>{this.renderCurrentCard()}</CardHolder>
-      {this.props.settings.virtualMidiKeyboard ? this.renderKeyboard() : this.renderCardOptions()}
+      {card && <CardActions onSkip={() => this.showNext()}>
+        {this.renderAnswerInput()}
+      </CardActions>}
     </div>
   }
 
@@ -227,6 +226,7 @@ export default class NoteMathExercise extends React.PureComponent {
       {card.options.map(option =>
         <button
           key={option.pitch}
+          type="button"
           disabled={this.state.cardMistakes && this.state.cardMistakes[option.pitch]}
           onClick={e => {
             e.preventDefault()
@@ -238,18 +238,36 @@ export default class NoteMathExercise extends React.PureComponent {
     </div>
   }
 
-  renderKeyboard() {
-    if (!this.state.currentCard) return
+  renderAnswerInput() {
+    if (!this.props.guitar) {
+      return this.props.piano ? this.renderKeyboard() : this.renderCardOptions()
+    }
 
+    const {root} = this.state.currentCard
+    return <GuitarFretboard
+      quiet
+      quizRoot={root}
+      wrongPitches={this.state.cardMistakes}
+      onAnswer={pitch => {
+        if (!this.state.cardMistakes?.[pitch % 12]) this.checkAnswer(pitch % 12, pitch)
+      }}
+    />
+  }
+
+  renderKeyboard() {
     return <Keyboard
       className={flashCardStyles.note_math_keyboard}
-      lower="C4"
-      upper="B5"
+      ariaLabel="Piano answers"
+      keyButtons
+      lower="C5"
+      upper="B6"
+      standardOctaves
       onKeyDown={this.pressKeyboardNote} />
   }
 
   pressKeyboardNote(note) {
-    this.checkAnswer(pitchClass(note.replace(/\d+$/, "")))
+    const answer = pitchClass(note.replace(/\d+$/, ""))
+    if (!this.state.cardMistakes?.[answer]) this.checkAnswer(answer)
   }
 
   normalizeScores() {
@@ -319,6 +337,8 @@ export default class NoteMathExercise extends React.PureComponent {
     let card = cards[cardOrder.shift()]
     let noteNames = this.noteNamesForTurn()
     let rootLabel = noteNames[card.rootPitch]
+    const string = this.rand.int() % OPEN_PITCHES.length
+    const fret = (card.rootPitch - OPEN_PITCHES[string] % 12 + 12) % 12
     let options = noteNames.map(label => ({label, pitch: pitchClass(label)}))
 
     this.setState({
@@ -329,6 +349,7 @@ export default class NoteMathExercise extends React.PureComponent {
         ...card,
         sourceCard: card,
         answerPitch: card.answerPitch,
+        root: {string, fret, label: rootLabel},
         label: `${card.intervalLabel} of ${rootLabel} is`,
         options,
       },
@@ -336,10 +357,13 @@ export default class NoteMathExercise extends React.PureComponent {
     })
   }
 
-  checkAnswer(answerPitch) {
-    if (!this.state.currentCard) return
+  checkAnswer(answerPitch, guitarPitch) {
+    const card = this.state.currentCard
+    if (!card) return
 
-    if (answerPitch == this.state.currentCard.answerPitch) {
+    if (answerPitch === card.answerPitch) {
+      const rootPitch = guitarPitch === undefined ? 60 + card.rootPitch : OPEN_PITCHES[card.root.string] + card.root.fret
+      this.props.playAnswer([[rootPitch], [guitarPitch ?? rootPitch + card.halfSteps]])
       if (!this.state.cardMistakes) {
         this.state.currentCard.sourceCard.score += 1
         this.normalizeScores()
@@ -348,7 +372,6 @@ export default class NoteMathExercise extends React.PureComponent {
       return
     }
 
-    let card = this.state.currentCard
     let cardNumber = this.state.cardNumber
     if (!this.state.cardMistakes) {
       card.sourceCard.score -= 1

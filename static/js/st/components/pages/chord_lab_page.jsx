@@ -11,7 +11,7 @@ import {readLabHandoff} from "st/voicing_handoff"
 import {voicingToken, validFrets} from "st/voicing_markup"
 import GuitarFretboard from "st/components/guitar_fretboard"
 import ChordDiagram from "st/components/chord_diagram"
-import {assignFingers} from "st/guitar_chords"
+import {assignFingers, noteClass} from "st/guitar_chords"
 import ToolOptions from "st/components/tool_options"
 import PianoVisual from "st/components/piano_visual"
 import ChordVoicings from "st/components/chord_voicings"
@@ -23,6 +23,7 @@ import ChordMidi from "st/chord_midi"
 import {trigger} from "st/events"
 import {setTitle} from "st/globals"
 import {chordNote, guitarVoicing, identifyChordMatches, suggestChords} from "st/chord_lab"
+import {resolveChordVoicing, searchChords} from "st/chord_reference"
 import styles from "./chord_lab_page.module.css"
 
 export default class ChordLabPage extends React.Component {
@@ -68,7 +69,14 @@ export default class ChordLabPage extends React.Component {
     if (context) this.setState({sheetReturn: ticket, sheetContext: context})
     const incoming = params.get("frets")
     if (incoming && /^(x|[0-9]|1[0-9]|2[0-4])(,(x|[0-9]|1[0-9]|2[0-4])){5}$/.test(incoming)) {
-      this.setState({selectedMatch: params.get("chord") || "", instrument: "guitar", frets: incoming.split(",").map(fret => fret === "x" ? null : Number(fret))})
+      const frets = incoming.split(",").map(fret => fret === "x" ? null : Number(fret))
+      const requested = params.get("chord") || ""
+      const {chord} = resolveChordVoicing(requested)
+      const match = chord && identifyChordMatches(guitarVoicing(frets)).find(({name}) => {
+        const candidate = resolveChordVoicing(name).chord
+        return candidate?.quality === chord.quality && noteClass(candidate.root) === noteClass(chord.root)
+      })
+      this.setState({selectedMatch: match?.name || requested, instrument: "guitar", frets})
     }
     // Consume the initial shape, so refresh recovers subsequent experimentation.
     if (params.has("frets")) {
@@ -106,6 +114,7 @@ export default class ChordLabPage extends React.Component {
     const matches = matchDetails.map(match => match.name)
     const selected = matches.includes(this.state.selectedMatch) ? this.state.selectedMatch : matches[0]
     const tones = chordTones(selected, pitches)
+    const quality = selected && searchChords(selected.split("/")[0])[0]?.quality
     const suggestions = matches.length ? [] : suggestChords(pitches)
     const activeSuggestion = suggestions.find(item => item.name === this.state.selectedSuggestion) || suggestions[0]
     const chooseVoicing = frets => this.setState({frets: [...frets], instrument: "guitar"})
@@ -167,6 +176,7 @@ export default class ChordLabPage extends React.Component {
                 </>}
               </>} />}
             {selected && <dl className={styles.chord_details}>
+              {quality && <div><dt>Quality</dt><dd>{quality}</dd></div>}
               <div><dt>Notes</dt><dd>{tones.map(tone => tone.name).join(" · ")}</dd></div>
               <div><dt>Formula</dt><dd>{tones.map(tone => tone.interval).join(" · ")}</dd></div>
             </dl>}

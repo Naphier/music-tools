@@ -1,5 +1,6 @@
 
-import {CardHolder} from "st/components/flash_cards/common"
+import InstrumentChordAnswer from "st/components/flash_cards/instrument_chord_answer"
+import {CardActions, CardHolder} from "st/components/flash_cards/common"
 
 import * as React from "react"
 import classNames from "classnames"
@@ -9,24 +10,33 @@ import * as types from "prop-types"
 
 import flashCardStyles from "st/components/flash_cards/flash_cards.module.css"
 import staffStyles from "st/components/staff.module.css"
-import settingsPanelStyles from "st/components/settings_panel.module.css"
 
 import NoteList from "st/note_list"
 
-import {KeySignature} from "st/music"
-import {ChordGenerator, MultiKeyChordGenerator} from "st/chord_generators"
+import {KeySignature, parseNote} from "st/music"
+import {ChordGenerator} from "st/chord_generators"
 
-import {GStaff, FStaff, GrandStaff, ChordStaff} from "st/components/staves"
+import PianoVisual from "st/components/piano_visual"
+import ChordDiagram from "st/components/chord_diagram"
+import {guitarChordVoicings, guitarPitches, noteClass} from "st/guitar_chords"
+import {GStaff} from "st/components/staves"
 
 export default class ChordIdentificationExercise extends React.PureComponent {
   static exerciseName = "Chord Identification"
-  static exerciseId = "chord_identification"
 
   static notes = ["C", "D", "E", "F", "G", "A", "B"]
-  static chordTypes = ["M", "m", "dim"]
+  static chordTypes = [
+    {value: "M", label: "Maj", accessibleName: "Major"},
+    {value: "m", label: "Min", accessibleName: "Minor"},
+    {value: "dim", label: "Dim", accessibleName: "Diminished"},
+  ]
 
   static propTypes = {
     settings: types.object.isRequired,
+    guitar: types.bool,
+    piano: types.bool,
+    answerInput: types.string,
+    playAnswer: types.func.isRequired,
   }
 
   static defaultSettings() {
@@ -41,13 +51,20 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     }
 
     render() {
-      let settings = this.props.currentSettings
+      const {currentSettings: settings, updateSettings} = this.props
+      const signatures = KeySignature.allKeySignatures()
 
       return <>
-        <section className={settingsPanelStyles.settings_group}>
-          <h4>Key signature</h4>
-          <div className={settingsPanelStyles.button_group}>
-            {KeySignature.allKeySignatures().map(ks => {
+        <section className={flashCardStyles.settings_group}>
+          <h4>Key signatures</h4>
+          <div className={flashCardStyles.bulk_actions}>
+            <button type="button" aria-label="Select all key signatures"
+              onClick={() => updateSettings({...settings, keySignatures: Object.fromEntries(signatures.map(({count}) => [count, true]))})}>Select all</button>
+            <button type="button" aria-label="Deselect all key signatures"
+              onClick={() => updateSettings({...settings, keySignatures: {}})}>Deselect all</button>
+          </div>
+          <div className={flashCardStyles.settings_grid}>
+            {signatures.map(ks => {
               let count = "" + ks.count
               return <label key={ks.name()}>
                 <input
@@ -68,7 +85,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
             })}
           </div>
         </section>
-        <section className={settingsPanelStyles.settings_group}>
+        <section className={flashCardStyles.settings_group}>
           <h4>Inversions</h4>
           <label>
             <input
@@ -105,18 +122,46 @@ export default class ChordIdentificationExercise extends React.PureComponent {
   componentDidUpdate(prevProps) {
     if (prevProps.settings != this.props.settings) {
       this.setState(this.generateNext())
+    } else if (prevProps.answerInput !== this.props.answerInput) {
+      this.setState({partialAnswer: null, cardError: false})
     }
   }
 
   render() {
     let card = this.state.currentCard
-    let errorMessage = card ? null : <strong className={flashCardStyles.no_cards_error}>Please enable some cards from settings</strong>
+    let errorMessage = card ? null : <p className={flashCardStyles.no_cards_error} role="status">Select at least one key signature in Settings.</p>
 
     return <div className={classNames(flashCardStyles.chord_identification_exercise, "flash_card_exercise")}>
       {errorMessage}
       <CardHolder>{this.renderCurrentCard()}</CardHolder>
-      {this.renderCardOptions()}
+      {card && this.renderAnswerInput()}
     </div>
+  }
+
+  renderAnswerInput() {
+    const {answerInput, guitar, piano} = this.props
+    const skip = () => this.setState(this.generateNext())
+    if (answerInput && !guitar && !piano) {
+      return <InstrumentChordAnswer key={`${answerInput}-${this.state.cardNumber}`}
+        input={answerInput} onSkip={skip} onSubmit={pitches => this.checkVoicing(pitches)} />
+    }
+    return <CardActions onSkip={skip}>{this.renderCardOptions()}</CardActions>
+  }
+
+  checkVoicing(pitches) {
+    const card = this.state.currentCard
+    const expected = card.chord.getRange(card.octave, card.notes, card.inversion).map(parseNote)
+    const targetClasses = new Set(expected.map(pitch => pitch % 12))
+    const selectedClasses = new Set(pitches.map(pitch => pitch % 12))
+    if (selectedClasses.size !== targetClasses.size || [...selectedClasses].some(pitch => !targetClasses.has(pitch))) {
+      return "Check the chord tones."
+    }
+    if (this.props.settings.inversions && Math.min(...pitches) % 12 !== Math.min(...expected) % 12) {
+      return "Match the lowest note on the staff."
+    }
+    this.props.playAnswer([expected])
+    this.setState(this.generateNext())
+    return null
   }
 
   generateNext() {
@@ -125,14 +170,13 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     )
 
     let notes = 3
-    let keySignature = sigs[this.rand.int() % sigs.length]
-
-    if (!keySignature) {
+    if (!sigs.length) {
       return {
         currentCard: null
       }
     }
 
+    const keySignature = sigs[this.rand.int() % sigs.length]
     if (!this.generators) {
       this.generators = {}
     }
@@ -162,6 +206,11 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     }
   }
 
+  guitarVoicing(notes) {
+    if (!this.props.guitar) return
+    return guitarChordVoicings(notes.map(note => note.replace(/\d+$/, "")), 1)[0]
+  }
+
   renderCurrentCard() {
     let card = this.state.currentCard
 
@@ -169,22 +218,41 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       return
     }
 
-    let notes = card.chord.getRange(card.octave, card.notes, card.inversion)
+    const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
+    const prompt = this.renderPrompt(card, notes)
 
     return <div key={this.state.cardNumber} className={flashCardStyles.card_row}>
       <div className={classNames(flashCardStyles.flash_card, {
         [staffStyles.errorshake]: this.state.cardError,
       })}>
-        <GStaff
-          heldNotes={{}}
-          notes={new NoteList([notes])}
-          keySignature={card.keySignature}
-          noteWidth={100}
-          noteShaking={false}
-          scale={0.8}
-        />
+        {prompt}
       </div>
     </div>
+  }
+
+  renderPrompt(card, notes) {
+    if (this.props.piano) {
+      const pitches = notes.map(parseNote)
+      const startOctave = Math.floor(Math.min(...pitches) / 12) - 1
+      return <PianoVisual className={flashCardStyles.chord_piano}
+        startOctave={startOctave} selected={pitches} labels="pitch" />
+    }
+    const voicing = this.guitarVoicing(notes)
+    if (voicing) return <ChordDiagram frets={voicing.frets} fingers={voicing.fingers} quiz />
+
+    // Preserve the key's written spelling, for example C-flat in G-flat major.
+    const spelledNotes = new Map(card.keySignature.defaultScale().getRange(card.octave - 1, 21)
+      .map(note => [parseNote(note), note]))
+    const writtenNotes = notes.map(note => spelledNotes.get(parseNote(note)) ?? note)
+    return <GStaff
+      heldNotes={{}}
+      notes={new NoteList([writtenNotes])}
+      keySignature={card.keySignature}
+      noteWidth={100}
+      noteShaking={false}
+      keySignatureSpacing={14}
+      scale={0.7}
+    />
   }
 
   renderCardOptions() {
@@ -204,7 +272,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
 
     let partialAnswer = this.state.partialAnswer || []
 
-    let isCompleteAnswer = v => this.constructor.chordTypes.some(t => v.endsWith(t))
+    let isCompleteAnswer = v => this.constructor.chordTypes.some(({value}) => v.endsWith(value))
 
     let options = levels[partialAnswer.length].map(value => {
       let displayLabel = typeof value == "string" ? value : value.label
@@ -216,6 +284,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       return <button
         key={`${partialAnswer.length}-${pushValue}`}
         type="button"
+        aria-label={value.accessibleName}
         disabled={this.state.cardMistakes && this.state.cardMistakes[newAnswerStr]}
         onClick={e => {
           if (isCompleteAnswer(newAnswerStr)) {
@@ -231,7 +300,8 @@ export default class ChordIdentificationExercise extends React.PureComponent {
       options.push(
         <button
           key={`${partialAnswer.length} back`}
-          className="outline back_btn"
+          type="button"
+          className="outline"
           onClick={e => {
             let newAnswer = [...partialAnswer]
             newAnswer.pop()
@@ -239,7 +309,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
               partialAnswer: newAnswer
             })
           }}
-        >◀ Back</button>
+        >Back</button>
       )
     }
 
@@ -255,10 +325,17 @@ export default class ChordIdentificationExercise extends React.PureComponent {
 
     let card = this.state.currentCard
 
-    let cardAnswer = `${card.chord.root}${card.chord.chordShapeName()}`
-    console.log("checking answer", answer, "expected", cardAnswer)
+    const shape = card.chord.chordShapeName()
+    const [, root, quality] = answer.match(/^([A-G][#b]?)(M|m|dim)$/) || []
+    const correctRoot = root && noteClass(root) === noteClass(card.chord.root)
 
-    if (cardAnswer == answer) {
+    if (correctRoot && quality === shape) {
+      const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
+      const voicing = this.guitarVoicing(notes)
+      const pitches = voicing
+        ? guitarPitches(voicing.frets)
+        : notes.map(parseNote)
+      this.props.playAnswer([pitches])
       this.setState(this.generateNext())
     } else {
       let mistakes = this.state.cardMistakes || {}
