@@ -1,0 +1,6 @@
+.options {
+    display: grid;
+    justify-items: start;
+    gap: var(--control-gap);
+    margin-top: var(--panel-padding);
+}

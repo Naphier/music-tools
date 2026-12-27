@@ -4,6 +4,7 @@ import {Navigate} from "react-router-dom"
 import {setTitle} from "st/globals"
 import {JsonForm, TextInputRow} from "st/components/forms"
 
+import GoogleLogin from "st/components/google_login"
 import {getSession} from "st/app"
 import {AuthLink, withAuthReturnTo} from "st/components/auth_navigation"
 import {completeAuth} from "st/auth"
@@ -50,6 +51,7 @@ export class LoginPage extends React.Component {
           <AuthLink to="/register">Register</AuthLink>
         </div>
       </JsonForm>
+      <GoogleLogin returnTo={this.props.returnTo} />
     </div>
   }
 }

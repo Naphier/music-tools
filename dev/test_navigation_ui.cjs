@@ -36,6 +36,16 @@ async function main() {
     const json = (value, headers = {}) => {res.writeHead(200, {'Content-Type': 'application/json', ...headers}); res.end(JSON.stringify(value))}
     if (url.pathname === '/songs.json') return json({songs: [], my_songs: []})
     if (url.pathname === '/trainer-preferences.json') { req.resume(); req.on('end', () => json({success: true})); return }
+    if (url.pathname === '/auth/google/start.json') {
+      req.resume()
+      req.on('end', () => json({authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=browser-test'}))
+      return
+    }
+    if (url.pathname === '/auth/google/callback') {
+      res.writeHead(302, {Location: '/account', 'Set-Cookie': ['signedIn=1; Path=/; SameSite=Lax', 'googleLinked=1; Path=/; SameSite=Lax']})
+      res.end()
+      return
+    }
     if (url.pathname === '/csrf-token.json') return json({csrfToken: 'preview-csrf'})
     if (['/login.json', '/register.json'].includes(url.pathname)) {
       req.resume(); req.on('end', () => json({currentUser: user}, {'Set-Cookie': 'signedIn=1; Path=/; SameSite=Lax'})); return
@@ -55,6 +65,10 @@ async function main() {
     const session = /signedIn=1/.test(req.headers.cookie || '') ? {currentUser: user} : {}
     if (/driveFixture=1/.test(req.headers.cookie || '')) session.googleDriveClientId = 'browser-test.apps.googleusercontent.com'
     session.features = {guitarTab: !/guitarTab=off/.test(req.headers.cookie || '')}
+    if (/googleLoginFixture=1/.test(req.headers.cookie || '')) session.googleLoginEnabled = true
+    if (session.currentUser && /googleLinked=1/.test(req.headers.cookie || '')) {
+      session.currentUser = {...session.currentUser, googleLinked: true, displayName: 'Test musician'}
+    }
     res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
   })
   let browser
@@ -910,6 +924,32 @@ async function main() {
     await page.goto(base + '/stats')
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
+    const googleLogin = await browser.newContext()
+    const googlePage = await googleLogin.newPage()
+    await googlePage.goto(base + '/login')
+    await googlePage.getByLabel('Username', {exact: true}).waitFor()
+    assert.equal(await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).count(), 0)
+    await googleLogin.addCookies([{name: 'googleLoginFixture', value: '1', url: base}])
+    let startData
+    await googlePage.route('**/auth/google/start.json', async route => {
+      startData = route.request().postData()
+      await route.continue()
+    })
+    await googlePage.route('https://accounts.google.com/o/oauth2/v2/auth?state=browser-test', route => route.fulfill({
+      status: 302, headers: {Location: base + '/auth/google/callback?state=browser-test&code=mock-code'},
+    }))
+    await googlePage.goto(base + '/register')
+    await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).waitFor()
+    await googlePage.goto(base + '/login?return_to=%2Faccount')
+    await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).waitFor()
+    await googlePage.screenshot({path: path.join(out, 'google-login.png')})
+    await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).click()
+    await googlePage.waitForURL(base + '/account')
+    assert.match(startData, /preview-csrf/)
+    assert.match(startData, /return_to[^]*\/account/)
+    await googlePage.getByText('Google account linked', {exact: true}).waitFor()
+    assert.equal(await googlePage.getByRole('textbox', {name: 'Display name'}).inputValue(), 'Test musician')
+    await googleLogin.close()
     assert.deepEqual(errors, [])
     console.log('Browser review passed: desktop/mobile, light/dark, signed-in/out, navigation rail, theme choices, scale search, synth search and audio release, piano heights, preference sync, and login return flow.')
   } finally {

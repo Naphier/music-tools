@@ -117,6 +117,20 @@ copies of chord sheets and new Play Along drafts.
 Follow the [new-tool playbook](docs/adding-tools.md) for routes, navigation,
 state persistence, audio lifecycle, accessibility, verification, and PR previews.
 
+## Optional Google Login
+
+Create a Google Web application OAuth client with an authorized redirect URI of
+`https://<stage-host>/auth/google/callback`. Configure the OAuth consent screen
+for the intended users and the `openid email profile` scopes. Set
+`SR_GOOGLE_LOGIN_CLIENT_ID` and keep `SR_GOOGLE_LOGIN_CLIENT_SECRET` (or its
+`_FILE` equivalent) in the server runtime. Run the database migration before
+enabling sign-in. An existing user can link Google from Account after logging in
+with their password, using a Google account with the same verified email.
+
+Sign-in defaults on for `SR_STAGE=dev` and off for `SR_STAGE=prd`. Set
+`SR_GOOGLE_LOGIN_ENABLED=1` to release it or `SR_GOOGLE_LOGIN_ENABLED=0` to
+disable it. The OAuth client and secret are required when sign-in is enabled.
+
 ## Upstream
 
 Music Tools builds on [leafo/sightreading.training](https://github.com/leafo/sightreading.training) by Leaf Corcoran. Original attribution is retained in the source.

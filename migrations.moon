@@ -7,6 +7,7 @@ import add_column, create_index, drop_index, drop_column, create_table from sche
 {
   :serial, :boolean, :varchar, :integer, :text, :foreign_key, :double, :time,
   :numeric, :enum
+
 } = schema.types
 
 package.loaded.migrations =
@@ -152,3 +153,7 @@ package.loaded.migrations =
     db.query "ALTER TABLE feedback_votes ALTER COLUMN username SET NOT NULL"
     db.query "ALTER TABLE feedback_votes ADD COLUMN comment_id bigint"
     create_index "feedback_votes", "issue_number", where: "comment_id is null"
+
+  [1795046400]: =>
+    add_column "users", "google_sub", varchar null: true
+    db.query "CREATE UNIQUE INDEX users_google_sub_idx ON users (google_sub) WHERE google_sub IS NOT NULL"

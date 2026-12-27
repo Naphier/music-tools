@@ -1,6 +1,7 @@
 import * as React from "react"
 import {LoginRedirect} from "st/components/auth_navigation"
 
+import GoogleLogin from "st/components/google_login"
 import {getSession} from "st/app"
 import {postAuth} from "st/auth"
 import {setTitle} from "st/globals"
@@ -57,6 +58,7 @@ export default function AccountPage({onSave}) {
       {error && <div className={formStyles.form_error} role="alert">{error}</div>}
       <button className="big_button" disabled={saving}>{saving ? "Saving…" : "Save display name"}</button>
     </form>
+    <GoogleLogin linkAccount={user} returnTo="/account" />
     <Toast message={notice} onDismiss={() => setNotice("")} />
   </div>
 }
