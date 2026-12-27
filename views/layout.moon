@@ -55,6 +55,9 @@ class Layout extends Widget
 
     out.cacheBuster = buster
     out.features = config.features
+    google_client_id = os.getenv "SR_GOOGLE_DRIVE_CLIENT_ID"
+    if google_client_id and google_client_id\match "^[%w_%-]+%.apps%.googleusercontent%.com$"
+      out.googleDriveClientId = google_client_id
 
     out
 

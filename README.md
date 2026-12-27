@@ -85,6 +85,15 @@ database error details when unavailable. Internal health clients must send the
 configured public hostname in their Host header. Deployment scripts and server
 configuration live in the private operations repository.
 
+### Optional Google Drive storage
+
+Enable the Google Drive API on a Google Cloud project and create a Web
+application OAuth client with the exact site origins under Authorized JavaScript
+origins. Set the public client ID in `SR_GOOGLE_DRIVE_CLIENT_ID` for any stage
+where the Google Drive button should appear. The app requests `drive.file`
+access and keeps the short-lived token in memory. It saves separate Drive
+copies of chord sheets and new Play Along drafts.
+
 Run `lapis migrate` before deploying this version: the migration adds the
 `users.trainer_preferences` JSONB column. Production PostgreSQL must use persistent
 storage (a volume or an external database) to retain preferences and existing hit

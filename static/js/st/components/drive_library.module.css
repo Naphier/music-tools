@@ -1,0 +1,11 @@
+.library { display: grid; gap: var(--control-gap); margin-bottom: var(--panel-gap); }
+.files {
+    list-style: none;
+    max-height: 32vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 4px;
+    display: grid;
+    gap: var(--control-gap);
+    button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+}
