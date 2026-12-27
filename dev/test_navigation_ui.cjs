@@ -68,7 +68,7 @@ async function main() {
     if (/googleLoginFixture=1/.test(req.headers.cookie || '')) session.googleLoginEnabled = true
     if (session.currentUser && /googleAccount=created/.test(req.headers.cookie || '')) {
       session.currentUser = {...session.currentUser, username: 'google-browserfixture', googleLinked: true,
-        googleCreated: true, defaultDisplayName: 'Test musician'}
+        googleCreated: true, displayName: undefined, defaultDisplayName: 'Test musician'}
     }
     if (session.currentUser && /googleAccount=linked/.test(req.headers.cookie || '')) {
       session.currentUser = {...session.currentUser, googleLinked: true}
