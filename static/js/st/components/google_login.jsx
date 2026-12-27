@@ -19,7 +19,7 @@ export default function GoogleLogin({returnTo, linkAccount}) {
   const [error, setError] = React.useState("")
   const reason = new URLSearchParams(location.search).get("google")
   const message = error || (Object.hasOwn(messages, reason) ? messages[reason] : null)
-  if (!getSession()?.googleLoginEnabled) return null
+  if (!getSession()?.googleLoginEnabled || linkAccount?.googleLinked) return null
 
   async function begin() {
     setBusy(true)
@@ -50,9 +50,8 @@ export default function GoogleLogin({returnTo, linkAccount}) {
 
   return <section className={styles.options} aria-label="Google sign-in">
     {message && <div className={formStyles.form_error} role="alert">{message}</div>}
-    {linkAccount?.googleLinked ? <p>Google account linked</p>
-      : <button type="button" disabled={busy} onClick={begin}>
-        {busy ? "Opening Google…" : linkAccount ? "Link Google account" : "Continue with Google"}
-      </button>}
+    <button type="button" disabled={busy} onClick={begin}>
+      {busy ? "Opening Google…" : linkAccount ? "Link Google account" : "Continue with Google"}
+    </button>
   </section>
 }
