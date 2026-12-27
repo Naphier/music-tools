@@ -34,6 +34,7 @@ production = ->
     public_host: host\lower!
     secret: secret "SR_SESSION_SECRET", 32
     session_name: "sr_#{stage}_session"
+    features: { guitarTab: stage == "dev" }
     postgres: {
       host: required "SR_DB_HOST"
       database: required "SR_DB_NAME"

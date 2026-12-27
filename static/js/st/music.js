@@ -681,8 +681,8 @@ export class Chord extends Scale {
     "m7b5": [3, 3, 4],
     "mM7": [3,4,4],
 
-    // exotic
-    "Q": [5, 5], // quartal
+    // Legacy song playback uses these shapes.
+    "Q": [5, 5],
     "Qb4": [4, 5],
   }
 

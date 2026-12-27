@@ -1,6 +1,6 @@
 import * as React from "react"
 import {IconChordLab, IconVoicings} from "st/components/control_icons"
-import {searchChords} from "st/chord_reference"
+import {resolveChordVoicing} from "st/chord_reference"
 import {guitarChordVoicings, assignFingers} from "st/guitar_chords"
 import {parseChordSheet, exportChordSheet} from "st/chord_sheet"
 import {readDefinitions, addDefinition, putDefinition, fretText, parseFrets, voicingToken, ALIAS_PATTERN} from "st/voicing_markup"
@@ -22,8 +22,11 @@ export default function SheetVoicings({source, shift, flats, activeChord, onActi
   const names = [...new Set([...segments.map(s => s.chord).filter(Boolean), ...definitions.map(d => d.name)])]
   const name = names.includes(activeChord) ? activeChord : names[0]
   const selected = definitions.filter(d => d.name === name)
-  const chord = name && (searchChords(name).find(c => c.symbol === name) || searchChords(name)[0])
-  const candidates = React.useMemo(() => chord ? guitarChordVoicings(chord.notes, 24, name.split("/")[1] || chord.notes[0]) : [], [name])
+  const candidates = React.useMemo(() => {
+    if (!name) return []
+    const {chord, bassNote} = resolveChordVoicing(name)
+    return chord ? guitarChordVoicings(chord.notes, 24, bassNote) : []
+  }, [name])
   const shapes = [...candidates]
   selected.forEach(d => { if (!shapes.some(s => fretText(s.frets) === fretText(d.frets))) shapes.unshift({...d, fingers: assignFingers(d.frets), category: "Custom"}) })
   segments.filter(s => s.chord === name && s.voicing?.frets).forEach(s => {

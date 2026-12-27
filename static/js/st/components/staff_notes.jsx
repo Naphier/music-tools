@@ -25,10 +25,11 @@ export default class StaffNotes extends React.Component {
     let heldSongNotes = this.convertHeldToSongNotes()
 
     let count = Math.abs(this.props.keySignature.count)
-    let keySignatureWidth = count > 0 ? count * 20 + 20 : 0;
+    let keySignatureWidth = count > 0 ? (count + 1) * (this.props.keySignatureSpacing ?? 20) : 0
 
     return <div ref="notes" className={this.classNames()}>
       <LedgerLines key="ledger_lines"
+        keySignature={this.props.keySignature}
         offsetLeft={keySignatureWidth}
         upperRow={this.props.upperRow}
         lowerRow={this.props.lowerRow}

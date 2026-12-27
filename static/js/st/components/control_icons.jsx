@@ -1,3 +1,20 @@
+/*! Lucide Settings — https://lucide.dev/icons/settings
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+*/
 import * as React from "react"
 import {IconBase} from "./icons"
 
@@ -31,12 +48,18 @@ export function IconChordLab() {
 export function ActionIcon({name, size = 20}) {
   const paths = {
     keyboard: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v8m5-8v8m5-8v8M3 13h18"/></>,
+    waveform: <path d="M3 12h3l3-7 4 14 3-7h5"/>,
     ear: <path d="M6 9a6 6 0 1 1 12 0c0 5-5 5-5 9a3 3 0 0 1-6 0m2-9a3 3 0 1 1 6 0c0 2-3 3-3 5"/>,
     cards: <><rect x="6" y="6" width="14" height="15" rx="2"/><path d="M16 3H5a2 2 0 0 0-2 2v12m7-6h6m-6 4h6"/></>,
     grid: <><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></>,
+    tab: <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v4m8 2v4m-5 2v4" strokeWidth="3"/></>,
     frets: <path d="M3 7h18M3 12h18M3 17h18M6 5v14m6-14v14m6-14v14"/>,
     book: <path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1v15"/>,
     plug: <path d="M8 3v5m8-5v5M6 8h12v4a6 6 0 0 1-12 0V8m6 10v3"/>,
+    gear: <>
+      <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/>
+      <circle cx="12" cy="12" r="3"/>
+    </>,
     settings: <><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="2.5" fill="var(--surface)"/><circle cx="16" cy="17" r="2.5" fill="var(--surface)"/></>,
     fullscreen: <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>,
     close: <path d="m6 6 12 12M18 6 6 18"/>,
@@ -54,6 +77,7 @@ export function ActionIcon({name, size = 20}) {
     play: <path fill="currentColor" stroke="none" d="M7 4v16l14-8z"/>,
     stop: <rect fill="currentColor" stroke="none" x="5" y="5" width="14" height="14" rx="1"/>,
     volume: <path d="M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8M18 4a11 11 0 0 1 0 16"/>,
+    volumeMuted: <path d="M11 4 6 8H3v8h3l5 4zM16 9l6 6m0-6-6 6"/>,
     copy: <><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></>,
     sheet: <path d="M14 3H4v18h16V9l-6-6ZM14 3v6h6M8 15h8M12 11v8"/>,
   }

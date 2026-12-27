@@ -1,14 +1,20 @@
 import * as React from "react"
 import styles from "./search_select.module.css"
 
-export default function SearchSelect({id, value, options, onChange, placeholder}) {
+const searchTerms = text => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []
+
+export default function SearchSelect({id, value, options, onChange, placeholder, emptyMessage}) {
   const [query, setQuery] = React.useState(null)
   const [activeIndex, setActiveIndex] = React.useState(-1)
   const activeOption = React.useRef(null)
   const listId = `${id}-options`
   const open = query !== null
   const selected = options.find(option => option.value === value)
-  const matches = open ? options.filter(option => option.name.toLowerCase().includes(query.trim().toLowerCase())) : []
+  const terms = searchTerms(query ?? "")
+  const matches = open ? options.filter(option => {
+    const words = searchTerms(option.name)
+    return terms.every(term => words.some(word => word.includes(term)))
+  }) : []
   const active = matches[activeIndex]
 
   React.useEffect(() => {
@@ -73,7 +79,7 @@ export default function SearchSelect({id, value, options, onChange, placeholder}
           {option.name}
         </li>)}
       </ul>
-      {!matches.length && <div className={styles.empty} role="status">No matching scales</div>}
+      {!matches.length && <div className={styles.empty} role="status">{emptyMessage}</div>}
     </div>}
   </div>
 }

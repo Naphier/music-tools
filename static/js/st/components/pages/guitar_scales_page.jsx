@@ -33,7 +33,7 @@ export default class GuitarScalesPage extends React.Component {
         <div className={styles.scale_picker}>
           <label id="scale-type-label" htmlFor="scale-type">Scale</label>
           <SearchSelect id="scale-type" value={type} options={SCALE_OPTIONS}
-            onChange={type => this.setState({type})} placeholder="Search scales…" />
+            onChange={type => this.setState({type})} placeholder="Search scales…" emptyMessage="No matching scales" />
         </div>
         <label>Labels<select value={labels} onChange={event => this.setState({labels: event.target.value})}>
           <option value="notes">Notes</option><option value="degrees">Intervals</option><option value="both">Notes and intervals</option>

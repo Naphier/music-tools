@@ -1,4 +1,5 @@
 import {CHORD_ROOTS, CHORD_SHAPES} from "st/chord_lab"
+import {noteClass} from "st/guitar_chords"
 
 const QUALITIES = {
   "7b5": ["Dominant seventh flat fifth", "7b5", "1 3 b5 b7", "7(b5)"],
@@ -26,8 +27,6 @@ const QUALITIES = {
   m7: ["Minor seventh", "m7", "1 b3 5 b7", "min7 -7"],
   m7b5: ["Half diminished seventh", "m7b5", "1 b3 b5 b7", "ø ø7 min7b5"],
   mM7: ["Minor major seventh", "mMaj7", "1 b3 5 7", "mM7 minmaj7"],
-  Q: ["Quartal", "Q", "1 4 b7", "quartal"],
-  Qb4: ["Altered quartal", "Qb4", "1 b4 bb7", "alteredquartal"],
   sus2: ["Suspended second", "sus2", "1 2 5", ""],
   sus4: ["Suspended fourth", "sus4", "1 4 5", "sus"],
   add9: ["Added ninth", "add9", "1 3 5 9", "add9"],
@@ -54,8 +53,6 @@ const DESCRIPTORS = {
   m7: ["mellow", "jazzy"],
   m7b5: ["dark", "tense", "jazzy"],
   mM7: ["mysterious", "tense"],
-  Q: ["open", "jazzy"],
-  Qb4: ["tense", "jazzy"],
   sus2: ["open", "airy"],
   sus4: ["open", "unresolved"],
   add9: ["bright", "airy"],
@@ -104,6 +101,15 @@ export function searchChords(query) {
     .replace(/\bsharp\b/gi, "#").replace(/\bflat\b/gi, "b")
   if (!normalized) return []
 
+  const inversion = normalized.match(/^([^/]+?)\s*\/\s*([A-G])([#b]*)$/i)
+  if (inversion) {
+    const [, symbol, letter, accidentals] = inversion
+    const bassNote = display(letter.toUpperCase() + accidentals.toLowerCase())
+    return searchChords(symbol)
+      .filter(chord => chord.notes.some(note => noteClass(note) === noteClass(bassNote)))
+      .map(chord => ({...chord, bassNote, symbol: `${chord.symbol}/${bassNote}`}))
+  }
+
   const compact = normalized.replace(/\s+/g, "")
   const symbol = compact.match(/^([A-Ga-g])([#b]?)(.*)$/)
   if (symbol) {
@@ -139,4 +145,21 @@ export function searchChords(query) {
 
   const exactQuality = candidates.filter(chord => chord.quality.split(" ").length === terms.length)
   return exactQuality.length ? exactQuality : candidates
+}
+
+export function resolveChordVoicing(name) {
+  const slash = name.lastIndexOf("/")
+  const ending = name.slice(slash + 1)
+  const bass = slash >= 0 && noteClass(ending) !== null ? ending : undefined
+  const symbol = bass ? name.slice(0, slash) : name
+  // Older sheets can contain these symbols. Resolve their equivalent pitch sets
+  // and keep the original bass, including any explicitly written inversion.
+  const legacy = symbol.match(/^([A-G][#b♯♭]?)Q(b4|♭4)?$/)
+  if (legacy) {
+    const [, originalRoot, altered] = legacy
+    const root = CHORD_ROOTS[(noteClass(originalRoot) + (altered ? 9 : 10)) % 12]
+    return {chord: searchChords(root + (altered ? "m" : "sus2"))[0], bassNote: bass || originalRoot}
+  }
+  const choices = searchChords(symbol)
+  return {chord: choices.find(chord => chord.symbol === symbol) || choices[0], bassNote: bass}
 }

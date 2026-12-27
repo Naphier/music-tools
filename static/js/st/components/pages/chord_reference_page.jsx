@@ -52,7 +52,7 @@ export default class ChordReferencePage extends React.Component {
       <input id="chord-query" type="search" value={query} maxLength={80}
         aria-describedby="chord-query-help" autoComplete="off"
         onChange={event => this.updateQuery(event.target.value)} />
-      <p id="chord-query-help">Try Cmaj7, F sharp minor 7, or C dreamy. Combine a root, quality, and descriptive words.</p>
+      <p id="chord-query-help">Try Cmaj7, Dm7/F for an inversion, or C dreamy.</p>
       <div className={styles.suggestions} role="group" aria-label="Example chord searches">
         {CHORD_SEARCH_EXAMPLES.map(example => <button key={example} type="button"
           onClick={() => this.updateQuery(example)}>{example}</button>)}
@@ -62,10 +62,10 @@ export default class ChordReferencePage extends React.Component {
       <section className={styles.chord_panel} aria-label="Chord diagrams and details">
       {query.trim() && results.length === 0 && <p role="status">No chords matched. Try a chord symbol or a word such as dreamy, dark, blues, or open.</p>}
       {results.length > 0 && <ul className={styles.results} aria-label="Matching chords">
-        {results.slice(0, this.state.visible).map(({symbol, quality, formula, notes, descriptors}) => {
+        {results.slice(0, this.state.visible).map(({symbol, quality, formula, notes, descriptors, bassNote}) => {
           return <li key={symbol}>
           <h2>{symbol}</h2>
-          <ChordVoicings notes={notes} name={symbol} labels={this.state.diagramLabels} linkToLab />
+          <ChordVoicings notes={notes} name={symbol} bassNote={bassNote} labels={this.state.diagramLabels} linkToLab />
           <p>{quality}</p>
           <dl>
             <dt>Notes</dt><dd>{notes.join(" · ")}</dd>

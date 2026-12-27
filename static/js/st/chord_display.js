@@ -1,9 +1,9 @@
-import {searchChords} from "st/chord_reference"
+import {resolveChordVoicing} from "st/chord_reference"
 import {chordNote} from "st/chord_lab"
 import {noteClass} from "st/guitar_chords"
 
 export function chordTones(symbol, pitches = []) {
-  const chord = symbol && searchChords(symbol.split("/")[0])[0]
+  const chord = symbol && resolveChordVoicing(symbol).chord
   if (chord) return chord.notes.map((name, index) => ({name, pitchClass: noteClass(name),
     interval: chord.formula.split(" ")[index], degree: index === 0 ? 1 : null}))
   const root = pitches.length ? Math.min(...pitches) % 12 : 0

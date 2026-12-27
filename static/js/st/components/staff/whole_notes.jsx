@@ -60,7 +60,7 @@ export default class WholeNotes extends React.PureComponent {
     let column = notesByColumn[note.getStart().toString()]
 
     let style = {
-      top: `${Math.floor(fromTop * 25/2)}%`,
+      top: `${fromTop * 12.5}%`,
       left: `${left}px`
     }
 

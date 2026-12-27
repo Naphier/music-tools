@@ -1,139 +1,96 @@
-
 import * as React from "react"
-import * as types from "prop-types"
+import {useNavigate, useSearchParams} from "react-router-dom"
 
-import {TransitionGroup, CSSTransition} from "react-transition-group"
-
+import PianoSynth from "st/piano_synth"
+import {readConfig, writeConfig} from "st/config"
 import {setTitle} from "st/globals"
-import settingsPanelStyles from "st/components/settings_panel.module.css"
-import flashCardStyles from "st/components/flash_cards/flash_cards.module.css"
-
+import {ActionIcon} from "st/components/control_icons"
+import ToolOptions from "st/components/tool_options"
+import ui from "st/components/ui.module.css"
+import styles from "st/components/flash_cards/flash_cards.module.css"
 import NoteMathExercise from "st/components/flash_cards/note_math_exercise"
 import ChordIdentificationExercise from "st/components/flash_cards/chord_identification_exercise"
 
-import {NavLink} from "react-router-dom"
-
-import {toggleActive} from "st/components/util"
-
-class SettingsPanel extends React.PureComponent {
-  static propTypes = {
-    close: types.func,
-    updateSettings: types.func.isRequired,
-    currentExercise: types.func.isRequired, // class
-    currentExerciseSettings: types.object.isRequired,
-  }
-
-  render() {
-    return <section className={settingsPanelStyles.settings_panel}>
-      <div className={settingsPanelStyles.settings_header}>
-        <h3>Settings</h3>
-        <button onClick={this.props.close}>Close</button>
-      </div>
-
-      <section className={settingsPanelStyles.settings_group}>
-        <ul>
-          <li><NavLink to="/flash-cards/chord-identification" {...toggleActive}>Chord Identification</NavLink></li>
-          <li><NavLink to="/flash-cards/note-math" {...toggleActive}>Note Math</NavLink></li>
-        </ul>
-      </section>
-      {this.renderExerciseOptions()}
-    </section>
-  }
-
-  renderExerciseOptions() {
-    if (!this.props.currentExercise) {
-      return
-    }
-
-    let ExerciseOptions = this.props.currentExercise.ExerciseOptions
-    return <ExerciseOptions
-      updateSettings={this.props.updateSettings}
-      currentSettings={this.props.currentExerciseSettings} />
-  }
+const exercises = {
+  "note-math": NoteMathExercise,
+  "chord-identification": ChordIdentificationExercise,
 }
+const mutePreference = "napland:flash-cards:muted"
 
+export default function FlashCardPage({mode = "note-math"}) {
+  const navigate = useNavigate()
+  const Exercise = exercises[mode] || NoteMathExercise
+  const [settings, setSettings] = React.useState(() => Exercise.defaultSettings())
+  const ExerciseOptions = Exercise.ExerciseOptions
+  const [searchParams, setSearchParams] = useSearchParams()
+  const noteMath = mode === "note-math"
+  const requestedInstrument = searchParams.get("instrument")
+  const guitar = requestedInstrument === "guitar"
+  const piano = requestedInstrument === "piano"
+  const instrument = guitar ? "guitar" : piano ? "piano" : ""
+  const staffView = !noteMath && !instrument
+  const requestedAnswer = searchParams.get("answer")
+  const answerInput = staffView && (requestedAnswer === "piano" || requestedAnswer === "guitar") ? requestedAnswer : ""
 
-export default class FlashCardPage extends React.PureComponent {
-  static defaultProps = {
-    exercise: "chord_identification"
-  }
-
-  constructor(props) {
-    super(props)
-
-    this.exercises = [
-      NoteMathExercise,
-      ChordIdentificationExercise,
-    ]
-
-    this.state = {
-      currentExerciseSettings: {},
-      settingsPanelOpen: false,
-    }
-
-    this.state.currentExerciseSettings = this.getExercise().defaultSettings()
-    this.updateExerciseSettings = this.updateExerciseSettings.bind(this)
-    this.closeSettingsPanel = () => this.setState({ settingsPanelOpen: false })
-  }
-
-  getExercise() {
-    let exercise = this.exercises.find(e => e.exerciseId == this.props.exercise)
-    if (!exercise) {
-      exercise = this.exercises[0]
-    }
-
-    return exercise
-  }
-
-  updateExerciseSettings(settings) {
-    this.setState({
-      currentExerciseSettings: settings
-    })
-  }
-
-  componentDidMount() {
+  const [audio] = React.useState(() => new PianoSynth())
+  const [muted, setMuted] = React.useState(() => readConfig(mutePreference) === true)
+  React.useEffect(() => {
     setTitle("Flash Cards")
+    return () => audio.dispose()
+  }, [audio])
+  React.useEffect(() => () => audio.stopPhrase(), [audio, instrument])
+
+  function playAnswer(groups) {
+    if (muted) return
+    // Browser audio availability should never interrupt grading or navigation.
+    audio.playPhrase(groups).catch(() => {})
   }
 
-  render() {
-    let Exercise = this.getExercise()
+  function toggleMute() {
+    const next = !muted
+    if (next) audio.stopPhrase()
+    setMuted(next)
+    writeConfig(mutePreference, next)
+  }
 
-    return <div className={flashCardStyles.flash_card_page}>
-      <div className={flashCardStyles.flash_card_header}>
-        <div className={flashCardStyles.exercise_label}>{Exercise ? Exercise.exerciseName : ""}</div>
-        <button onClick={e => this.setState({
-          settingsPanelOpen: !this.state.settingsPanelOpen
-        })} type="button">Settings</button>
-      </div>
-
-      {this.renderExercise()}
-
-      <TransitionGroup>
-        {this.renderSettings()}
-      </TransitionGroup>
+  return <main className={`${ui.tool_page} ${styles.flash_card_page}`}>
+    <h1 className="visually_hidden">Flash Cards</h1>
+    <div className={styles.exercise_controls}>
+      <select aria-label="Flash card exercise" value={mode}
+        onChange={event => navigate({pathname: `/flash-cards/${event.target.value}`, search: instrument ? `?instrument=${instrument}` : ""})}>
+        {Object.entries(exercises).map(([id, item]) => <option key={id} value={id}>{item.exerciseName}</option>)}
+      </select>
+      <ToolOptions title="Settings">
+        <ExerciseOptions currentSettings={settings} updateSettings={setSettings} />
+      </ToolOptions>
+      <button type="button" className={`${ui.icon_button} ${styles.mute_button}`} aria-label="Mute answer audio"
+        aria-pressed={muted} title={muted ? "Unmute answer audio" : "Mute answer audio"} onClick={toggleMute}>
+        <ActionIcon name={muted ? "volumeMuted" : "volume"} />
+      </button>
+      <select aria-label="Flash card instrument" value={instrument}
+        onChange={event => setSearchParams(params => {
+          const next = new URLSearchParams(params)
+          if (event.target.value) next.set("instrument", event.target.value)
+          else next.delete("instrument")
+          next.delete("answer")
+          return next
+        }, {replace: true})}>
+        <option value="">{noteMath ? "Notes" : "Staff"}</option>
+        <option value="guitar">Guitar</option>
+        <option value="piano">Piano</option>
+      </select>
+      {staffView && <select aria-label="Chord answer input" value={answerInput}
+        onChange={event => setSearchParams(params => {
+          const next = new URLSearchParams(params)
+          if (event.target.value) next.set("answer", event.target.value)
+          else next.delete("answer")
+          return next
+        }, {replace: true})}>
+        <option value="">Chord name</option>
+        <option value="piano">Piano input</option>
+        <option value="guitar">Guitar input</option>
+      </select>}
     </div>
-  }
-
-  renderExercise() {
-    let Exercise = this.getExercise()
-    return <Exercise settings={this.state.currentExerciseSettings} />
-  }
-
-  renderSettings() {
-    if (!this.state.settingsPanelOpen) {
-      return
-    }
-
-    let Exercise = this.getExercise()
-
-    return <CSSTransition classNames="slide_right" timeout={{enter: 200, exit: 100}}>
-      <SettingsPanel
-        close={this.closeSettingsPanel}
-        setExercise={function() { alert("fix me") }}
-        currentExercise={Exercise}
-        currentExerciseSettings={this.state.currentExerciseSettings}
-        updateSettings={this.updateExerciseSettings}
-      />
-    </CSSTransition>
-  }
+    <Exercise settings={settings} guitar={guitar} piano={piano} answerInput={answerInput} playAnswer={playAnswer} />
+  </main>
 }

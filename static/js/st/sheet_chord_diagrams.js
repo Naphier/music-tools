@@ -1,5 +1,5 @@
 import {parseChordSheet, transposeChord} from "st/chord_sheet"
-import {searchChords} from "st/chord_reference"
+import {resolveChordVoicing} from "st/chord_reference"
 import {guitarChordVoicings, assignFingers} from "st/guitar_chords"
 import {readDefinitions, shiftedFrets, fretText} from "st/voicing_markup"
 
@@ -19,8 +19,8 @@ export function sheetChordDiagrams(source, shift = 0, flats = false) {
       for (const shape of selected) result.push({name, alias: shape.alias, originalName: shape.name, key: `${name}:${shape.alias || shape.shape}`,
         error: shape.error, voicing: shape.frets ? {frets: shape.frets, fingers: assignFingers(shape.frets)} : undefined})
     } else {
-      const chord = searchChords(name).find(c => c.symbol === name) || searchChords(name)[0]
-      result.push({name, key: name, voicing: chord ? guitarChordVoicings(chord.notes, 1, name.split("/")[1] || chord.notes[0])[0] : undefined})
+      const {chord, bassNote} = resolveChordVoicing(name)
+      result.push({name, key: name, voicing: chord ? guitarChordVoicings(chord.notes, 1, bassNote)[0] : undefined})
     }
   }
   return result

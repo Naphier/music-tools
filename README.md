@@ -15,7 +15,7 @@ Contributions are welcome. Open a clean, focused pull request and include releva
 ## Frontend development
 
 The frontend is a React app that can be developed without the backend (Lua,
-PostgreSQL, tup). All you need is Node:
+PostgreSQL, tup). Use Node.js 24, which matches CI:
 
 ```bash
 npm ci

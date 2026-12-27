@@ -12,14 +12,14 @@ export function DiagramAction({label, children, ...props}) {
   return <button type="button" className={styles.diagram_action} aria-label={label} title={label} {...props}>{children}</button>
 }
 
-export default function ChordDiagram({frets, fingers, name = "Guitar chord", labels = "fingers", caption = true, actions}) {
+export default function ChordDiagram({frets, fingers, name = "Guitar chord", labels = "fingers", caption = true, actions, quiz = false}) {
   const zoom = useDiagramSize()
   const spacing = labels === "both" ? 42 : 28
   const left = 35
   const right = left + 5 * spacing
   const [message, setMessage] = React.useState(null)
   const {start, rows} = diagramRange(frets)
-  const tones = diagramTones(name, frets)
+  const tones = quiz ? [] : diagramTones(name, frets)
   const copy = async (event, format) => {
     const menu = event.currentTarget.closest("details")
     menu.open = false
@@ -29,8 +29,8 @@ export default function ChordDiagram({frets, fingers, name = "Guitar chord", lab
   }
   const bottom = 50 + rows * spacing
   const summary = frets.map((fret, index) => `${STRING_NAMES[index]} ${fret === null ? "muted" : fret === 0 ? "open" : `fret ${fret}${fingers?.[index] ? ` finger ${fingers[index]}` : ""}`}`).join(", ")
-  return <figure className={styles.diagram} style={{width: diagramWidth(zoom)}}>
-    <div className={styles.diagram_toolbar} role="group" aria-label={`${name} actions`}>
+  return <figure className={styles.diagram} style={{width: quiz ? 168 : diagramWidth(zoom)}}>
+    {!quiz && <div className={styles.diagram_toolbar} role="group" aria-label={`${name} actions`}>
     {actions}
     <details className={styles.copy_menu}>
       <summary className={ui.icon_button} aria-label="Copy chord diagram" title="Copy as">
@@ -38,7 +38,7 @@ export default function ChordDiagram({frets, fingers, name = "Guitar chord", lab
       </summary>
       <div role="group" aria-label="Copy as"><span>Copy as</span><button type="button" onClick={event => copy(event, "block")}>Block</button><button type="button" onClick={event => copy(event, "line")}>Line</button><button type="button" onClick={event => copy(event, "markup")}>Chord Sheet markup</button></div>
     </details>
-    </div>
+    </div>}
     <svg viewBox={`0 0 ${right + 35} ${bottom + 30}`} role="img" aria-label={`${name}: ${summary}`}>
       <title>{`${name}: ${summary}`}</title>
       {Array.from({length: rows + 1}, (_, row) => <line key={`f${row}`} x1="35" x2={right}
@@ -55,7 +55,7 @@ export default function ChordDiagram({frets, fingers, name = "Guitar chord", lab
         const {note, interval, root} = fret === null ? {} : diagramNote(fret, index, tones)
         const text = labels === "fingers" ? fingers?.[index] : labels === "notes" ? note : labels === "intervals" ? interval : note
         const y = 50 + (fret - start + .5) * spacing
-        return <g key={index} className={root ? styles.root_note : undefined}>
+        return <g key={index} className={!quiz && root ? styles.root_note : undefined}>
           <line x1={x} x2={x} y1="50" y2={bottom} stroke="currentColor" strokeWidth="1.5" />
           <text x={x} y={bottom + 22} textAnchor="middle" fill="currentColor" fontSize="18">{["E", "A", "D", "G", "B", "e"][index]}</text>
           {fret === null ? <text x={x} y="35" textAnchor="middle" fill="currentColor" fontSize="23">×</text>
@@ -69,10 +69,10 @@ export default function ChordDiagram({frets, fingers, name = "Guitar chord", lab
               </>}
         </g>
       })}
-      {Array.from({length: rows}, (_, row) => start + row).filter(fret => FRET_MARKERS.includes(fret)).map(fret =>
+      {Array.from({length: rows}, (_, row) => start + row).filter(fret => FRET_MARKERS.includes(fret) || (quiz && start > 1 && fret === start)).map(fret =>
         <text key={`label${fret}`} x="4" y={50 + (fret - start + .5) * spacing + 6} fill="currentColor" fontSize="18">{fret}</text>)}
     </svg>
-    {caption && <figcaption>{typeof caption === "string" ? caption : name}</figcaption>}
+    {!quiz && caption && <figcaption>{typeof caption === "string" ? caption : name}</figcaption>}
     <Toast message={message} onDismiss={() => setMessage(null)} />
   </figure>
 }

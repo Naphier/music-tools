@@ -12,6 +12,9 @@ config {"development", "production", "test"}, ->
     database: "sightreading"
   }
 
+config {"development", "test"}, ->
+  features { guitarTab: true }
+
 config "production", ->
   logging false
   runtime = require("helpers.runtime_config").production!
@@ -20,6 +23,7 @@ config "production", ->
   secret runtime.secret
   session_name runtime.session_name
   public_host runtime.public_host
+  features runtime.features
   postgres runtime.postgres
   code_cache "on"
   num_workers 3

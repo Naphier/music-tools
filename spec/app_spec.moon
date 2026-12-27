@@ -17,6 +17,11 @@ describe "app", ->
     status = request "/"
     assert.same 200, status
 
+  it "advertises the guitar tab feature in the test layout", ->
+    status, body = request "/guitar-tab"
+    assert.same 200, status
+    assert.truthy body\match '"guitarTab"%s*:%s*true'
+
   it "reports database-backed readiness", ->
     status, res = request "/_health/ready", expect: "json"
     assert.same 200, status

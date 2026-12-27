@@ -45,7 +45,7 @@ describe("Chord Reference", () => {
   it("combines root, quality, and descriptors without favoring short quality names", () => {
     const jazzy = searchChords("C jazzy").map(chord => chord.symbol)
     expect(jazzy).toContain("Cmaj7")
-    expect(jazzy).toContain("CQ")
+    expect(jazzy).toContain("Cm7")
     expect(jazzy).not.toContain("Dmaj7")
     expect(searchChords("F sharp minor jazzy").map(chord => chord.symbol))
       .toEqual(jasmine.arrayContaining(["F♯m6", "F♯m7", "F♯m9"]))

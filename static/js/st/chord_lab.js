@@ -6,7 +6,7 @@ const GUITAR_STRINGS = [...STANDARD_TUNING].reverse()
 export const CHORD_ROOTS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 const CHORD_SUFFIXES = {M: "", M6: "6"}
 export const CHORD_SHAPES = {
-  ...Chord.SHAPES,
+  ...Object.fromEntries(Object.entries(Chord.SHAPES).filter(([shape]) => shape !== "Q" && shape !== "Qb4")),
   sus2: [2, 5],
   sus4: [5, 2],
   add9: [4, 3, 7],

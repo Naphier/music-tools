@@ -42,6 +42,10 @@ class extends lapis.Application
   [song: "/song/:song_id/:slug"]: =>
   [play_along: "/play-along"]: =>
 
+  "/guitar-tab": =>
+    unless config.features and config.features.guitarTab
+      @write { status: 404, layout: false }, "Not found"
+
   "/(*)": =>
 
   "/logout.json": post =>
