@@ -73,11 +73,12 @@ class extends lapis.Application
     google = require "helpers.google_login"
     settings = config.google_login
     attempt = google.take_attempt @session, @params.state, @current_user, os.time!
+    origin = if settings then "https://#{config.public_host}" else ""
     fallback = if @current_user then "/account" else "/login"
     failure = (reason) ->
       params = { google: reason }
       params.return_to = attempt.return_to if attempt and not @current_user
-      { redirect_to: "#{fallback}?#{ngx.encode_args params}" }
+      { redirect_to: "#{origin}#{fallback}?#{ngx.encode_args params}" }
 
     return failure "restart" unless settings and attempt
     return failure "cancelled" if @params.error
@@ -89,7 +90,7 @@ class extends lapis.Application
     return failure reason unless user
     @session.csrf_token = google.random_token!
     user\write_session @
-    redirect_to: attempt.return_to
+    redirect_to: "#{origin}#{attempt.return_to}"
 
   "/logout.json": post =>
     @session.google_login = false
