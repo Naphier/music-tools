@@ -53,6 +53,7 @@ async function main() {
     }
     res.setHeader('Content-Type', 'text/html')
     const session = /signedIn=1/.test(req.headers.cookie || '') ? {currentUser: user} : {}
+    if (/driveFixture=1/.test(req.headers.cookie || '')) session.googleDriveClientId = 'browser-test.apps.googleusercontent.com'
     session.features = {guitarTab: !/guitarTab=off/.test(req.headers.cookie || '')}
     res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
   })
@@ -795,6 +796,86 @@ async function main() {
     await tabEditor.getByRole('button', {name: 'New tab', exact: true}).click()
     assert.equal(await highE.inputValue(), '')
     assert.equal(await secondMeasure.count(), 0)
+
+    // Google endpoints are intercepted. This exercises both editor workflows
+    // without sending any data to a real Google account.
+    await studioPage.goto(base + '/chord-sheet')
+    await studioPage.getByRole('textbox', {name: 'Song title', exact: true}).waitFor()
+    assert.equal(await studioPage.getByRole('button', {name: 'Google Drive', exact: true}).count(), 0)
+    await studio.addCookies([{name: 'driveFixture', value: '1', url: base}])
+    await studio.route('https://accounts.google.com/gsi/client', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.google = {accounts: {oauth2: {
+        hasGrantedAllScopes: (_, scope) => scope === "https://www.googleapis.com/auth/drive.file",
+        initTokenClient: options => ({requestAccessToken: () => {
+          if (options.scope !== "https://www.googleapis.com/auth/drive.file" || options.include_granted_scopes !== false) throw Error("Unexpected Drive scope")
+          options.callback({access_token: "browser-test"})
+        }})
+      }}};`,
+    }))
+    const driveFiles = []
+    await studio.route(/^https:\/\/www[.]googleapis[.]com\/(?:upload\/)?drive\/v3\/files/, async route => {
+      const request = route.request()
+      const url = new URL(request.url())
+      const cors = {'access-control-allow-origin': base, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST'}
+      if (request.method() === 'OPTIONS') return route.fulfill({status: 204, headers: cors})
+      assert.equal(request.headers().authorization, 'Bearer browser-test')
+      if (request.method() === 'POST') {
+        const boundary = request.headers()['content-type'].split('boundary=')[1]
+        const [, metadataPart, dataPart] = request.postData().split(`--${boundary}`)
+        const metadata = JSON.parse(metadataPart.split('\r\n\r\n')[1])
+        const data = dataPart.split('\r\n\r\n')[1].trim()
+        const id = String(driveFiles.length + 1)
+        driveFiles.push({id, name: metadata.name, kind: metadata.appProperties.musicToolsKind, data, size: String(Buffer.byteLength(data))})
+        return route.fulfill({headers: cors, json: {id}})
+      }
+      const id = url.pathname.split('/').at(-1)
+      if (url.searchParams.get('alt') === 'media') {
+        return route.fulfill({headers: cors, contentType: 'application/json', body: driveFiles.find(file => file.id === id).data})
+      }
+      const kind = url.searchParams.get('q').match(/value='([^']+)'/)[1]
+      return route.fulfill({headers: cors, json: {files: driveFiles.filter(file => file.kind === kind)
+        .map(({id, name, size}) => ({id, name, size}))}})
+    })
+    const connectDrive = async () => {
+      await studioPage.getByRole('button', {name: 'Google Drive', exact: true}).click()
+      const dialog = studioPage.getByRole('dialog', {name: 'Google Drive'})
+      await dialog.getByRole('button', {name: 'Connect Google Drive'}).click()
+      await dialog.getByRole('button', {name: 'Save a copy to Drive'}).waitFor()
+      return dialog
+    }
+    await studioPage.goto(base + '/chord-sheet')
+    const sheetTitle = studioPage.getByRole('textbox', {name: 'Song title', exact: true})
+    await sheetTitle.fill('Drive sheet')
+    await studioPage.getByRole('textbox', {name: 'Chords and lyrics'}).fill('[Dm] Practice')
+    let drive = await connectDrive()
+    await drive.getByRole('button', {name: 'Save a copy to Drive'}).click()
+    await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).waitFor()
+    await studioPage.screenshot({path: path.join(out, 'google-drive-sheet-library.png')})
+    await drive.getByRole('button', {name: 'Close', exact: true}).click()
+    await sheetTitle.fill('Temporary sheet')
+    drive = await connectDrive()
+    studioPage.once('dialog', dialog => dialog.accept())
+    await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).click()
+    await drive.waitFor({state: 'detached'})
+    assert.equal(await sheetTitle.inputValue(), 'Drive sheet')
+
+    await studioPage.goto(base + '/new-song')
+    const songCode = studioPage.getByPlaceholder('Type some LML')
+    await songCode.fill('d5')
+    const songTitle = studioPage.locator('input[name="song[title]"]')
+    await songTitle.fill('Drive song')
+    drive = await connectDrive()
+    assert.equal(await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).count(), 0)
+    await drive.getByRole('button', {name: 'Save a copy to Drive'}).click()
+    await drive.getByRole('button', {name: 'Drive song.json', exact: true}).waitFor()
+    await drive.getByRole('button', {name: 'Close', exact: true}).click()
+    await songCode.fill('e5')
+    drive = await connectDrive()
+    studioPage.once('dialog', dialog => dialog.accept())
+    await drive.getByRole('button', {name: 'Drive song.json', exact: true}).click()
+    await drive.waitFor({state: 'detached'})
+    assert.equal(await songCode.inputValue(), 'd5')
 
     await studio.close()
 

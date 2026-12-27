@@ -5,6 +5,7 @@ import {trigger} from "st/events"
 import {JsonForm, TextInputRow} from "st/components/forms"
 import {useNavigate} from "react-router-dom"
 
+import DriveLibrary from "st/components/drive_library"
 import Lightbox from "st/components/lightbox"
 import Tabs from "st/components/tabs"
 import Select from "st/components/select"
@@ -12,6 +13,16 @@ import styles from "st/components/song_editor.module.css"
 
 import { KeySignature } from "st/music"
 import {readConfig, writeConfig} from "st/config"
+
+const driveDraftFields = ["title", "code", "source", "artist", "album"]
+
+function driveSongDraft(draft) {
+  if (draft?.version !== 1 || driveDraftFields.some(field =>
+    typeof draft[field] !== "string" || draft[field].length > (field === "code" ? 128000 : 255))) {
+    throw new Error("Drive song drafts support up to 128,000 characters of notation and 255 characters per detail field.")
+  }
+  return Object.fromEntries(driveDraftFields.map(field => [field, draft[field]]))
+}
 
 const DeleteSongForm = React.memo(function DeleteSongForm(props) {
   const navigate = useNavigate()
@@ -170,6 +181,14 @@ export default class SongEditor extends React.Component {
     return true
   }
 
+  openDriveSong(text) {
+    const next = driveSongDraft(JSON.parse(text))
+    if ((this.state.title || this.state.code) && !window.confirm("Replace the current draft with this Drive song?")) return false
+    this.setState({...next, errors: null})
+    this.updateWip(next)
+    this.props.onCode?.(next.code)
+  }
+
   render() {
     let action = "/songs.json"
     if (this.state.song && this.state.song.allowed_to_edit) {
@@ -261,6 +280,13 @@ export default class SongEditor extends React.Component {
         {this.textInput("Album", "album")}
 
         <div className={styles.form_tools}>
+          {this.state.newSong && <DriveLibrary kind="song-draft" title={this.state.title || ""} canSave={!!this.state.code.trim()}
+            serialize={() => {
+              const {title, code, source, artist, album} = this.state
+              const draft = driveSongDraft({version: 1, title: title || "", code, source: source || "", artist: artist || "", album: album || ""})
+              return JSON.stringify({version: 1, ...draft})
+            }}
+            onOpen={text => this.openDriveSong(text)} />}
           {saveButton}
           {" "}
           {songVisibility}

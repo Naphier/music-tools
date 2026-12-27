@@ -12,6 +12,7 @@ import {createLabHandoff, readLabHandoff, incomingVoicing} from "st/voicing_hand
 import ChordDiagram, {DiagramAction} from "st/components/chord_diagram"
 import {sheetChordDiagrams} from "st/sheet_chord_diagrams"
 import {chordDiagramAscii} from "st/chord_diagram_data"
+import DriveLibrary from "st/components/drive_library"
 import Toast from "st/components/toast"
 import {
   exportChordSheet, importChordSheet, exportSongbook, importSongbook, SONGBOOK_BACKUP_SIZE_LIMIT,
@@ -388,6 +389,16 @@ export default class ChordSheetPage extends React.Component {
     }
   }
 
+  openDriveSheet(text) {
+    const [sheet, extra] = importSongbook(text, [], () => crypto.randomUUID())
+    if (!sheet || extra) throw new Error("Choose a valid Drive chord sheet.")
+    if ((this.state.title || this.state.source) &&
+      !window.confirm("Replace the current editor with this Drive sheet? Saved sheets will be kept.")) return false
+    const {title, source, shift, flats} = sheet
+    this.setState({title, source, shift, flats, activeId: ""})
+    this.notify("Opened a chord sheet from Google Drive.")
+  }
+
   renderPreview() {
     const {title, source, shift, flats, diagramMode} = this.state
     const diagrams = diagramMode === "hidden" ? [] : sheetChordDiagrams(source, shift, flats)
@@ -500,6 +511,9 @@ export default class ChordSheetPage extends React.Component {
                   <button type="button" disabled={!source.trim()} onClick={() => window.print()}>Print / Save PDF</button>
                 </div>
               </details>
+              <DriveLibrary kind="chord-sheet" title={title} canSave={!!(title.trim() || source.trim())}
+                serialize={() => exportSongbook([{id: "drive", title, source, shift: this.state.shift, flats: this.state.flats}])}
+                onOpen={text => this.openDriveSheet(text)} />
               <button className={styles.iconButton} type="button" title="Save sheet" aria-label="Save sheet" disabled={!title.trim() && !source.trim()} onClick={() => this.save()}><ActionIcon name="save" /></button>
               <button className={styles.iconButton} type="button" title="Delete saved sheet" aria-label="Delete saved sheet" disabled={!sheets.some(sheet => sheet.id === activeId)} onClick={() => this.remove()}><ActionIcon name="trash" /></button>
               <button type="button" className={styles.iconButton} aria-label="Choose voicings" title="Choose voicings" aria-controls="sheet-voicing-panel" aria-expanded={this.state.voicingsOpen} onClick={() => { this.pauseScroll(); this.setState({voicingsOpen: !this.state.voicingsOpen}) }}><IconVoicings /></button>
