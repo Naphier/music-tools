@@ -27,6 +27,7 @@ const navigationGroups = [
     ["/drum-machine", "Drum Machine", "grid"],
     ["/piano-synth", "Piano Synthesizer", "waveform"],
     ["/chord-sheet", "Chord Sheet", "sheet"],
+    ["/guitar-tab", "Guitar Tab", "tab"],
   ]],
   ["Reference", [
     ["/scales", "Scales", "frets"],

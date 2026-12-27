@@ -15,6 +15,7 @@ import SongsPage from "st/components/pages/songs"
 import NotFoundPage from "st/components/pages/not_found"
 import PianoSynthPage from "st/components/pages/piano_synth_page"
 import DrumMachinePage from "st/components/pages/drum_machine_page"
+import GuitarTabPage from "st/components/pages/guitar_tab_page"
 import GuitarScalesPage from "st/components/pages/guitar_scales_page"
 import ChordLabPage from "st/components/pages/chord_lab_page"
 import ChordSheetPage from "st/components/pages/chord_sheet_page"
@@ -159,6 +160,7 @@ class Layout extends React.Component {
         <Route path="/scales" element={<GuitarScalesPage {...pageProps} />} />
         <Route path="/guitar-scales" element={<Navigate replace to="/scales" />} />
         <Route path="/chord-lab" element={<ChordLabPage {...pageProps} />} />
+        <Route path="/guitar-tab" element={<GuitarTabPage />} />
         <Route path="/chord-sheet" element={<ChordSheetPage {...pageProps} />} />
         <Route path="/chord-reference" element={<ChordReferencePage {...pageProps} />} />
         <Route path="/stats" element={<StatsPage {...pageProps} />} />
