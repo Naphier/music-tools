@@ -63,11 +63,11 @@ async function main() {
     }
     res.setHeader('Content-Type', 'text/html')
     const session = /signedIn=1/.test(req.headers.cookie || '') ? {currentUser: user} : {}
+    session.features = {guitarTab: !/guitarTab=off/.test(req.headers.cookie || '')}
     if (/googleLoginFixture=1/.test(req.headers.cookie || '')) session.googleLoginEnabled = true
     if (session.currentUser && /googleLinked=1/.test(req.headers.cookie || '')) {
       session.currentUser = {...session.currentUser, googleLinked: true, displayName: 'Test musician'}
     }
-    session.features = {guitarTab: !/guitarTab=off/.test(req.headers.cookie || '')}
     res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
   })
   let browser
@@ -844,8 +844,11 @@ async function main() {
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
     const googleLogin = await browser.newContext()
-    await googleLogin.addCookies([{name: 'googleLoginFixture', value: '1', url: base}])
     const googlePage = await googleLogin.newPage()
+    await googlePage.goto(base + '/login')
+    await googlePage.getByLabel('Username', {exact: true}).waitFor()
+    assert.equal(await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).count(), 0)
+    await googleLogin.addCookies([{name: 'googleLoginFixture', value: '1', url: base}])
     let startData
     await googlePage.route('**/auth/google/start.json', async route => {
       startData = route.request().postData()

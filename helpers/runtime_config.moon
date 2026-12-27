@@ -32,7 +32,7 @@ production = ->
   assert valid_host(host), "SR_PUBLIC_URL must be an HTTPS origin without a path"
   google_login = nil
   client_id = os.getenv "SR_GOOGLE_LOGIN_CLIENT_ID"
-  if client_id and client_id != ""
+  if client_id and client_id != "" and require("helpers.google_features").enabled("SR_GOOGLE_LOGIN_ENABLED", stage)
     assert client_id\match("^[%w_%-]+%.apps%.googleusercontent%.com$"), "Invalid Google Login client ID"
     google_login = {
       client_id: client_id

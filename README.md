@@ -102,6 +102,11 @@ It discovers MoonScript specs once, excluding their generated Lua copies. The CI
 image uses Debian PostgreSQL 15; the private runtime integration also checks the
 production PostgreSQL 17 stack.
 
+## Adding practice tools
+
+Follow the [new-tool playbook](docs/adding-tools.md) for routes, navigation,
+state persistence, audio lifecycle, accessibility, verification, and PR previews.
+
 ## Optional Google Login
 
 Create a Google Web application OAuth client with an authorized redirect URI of
@@ -112,10 +117,9 @@ for the intended users and the `openid email profile` scopes. Set
 enabling sign-in. An existing user can link Google from Account after logging in
 with their password, using a Google account with the same verified email.
 
-## Adding practice tools
-
-Follow the [new-tool playbook](docs/adding-tools.md) for routes, navigation,
-state persistence, audio lifecycle, accessibility, verification, and PR previews.
+Sign-in defaults on for `SR_STAGE=dev` and off for `SR_STAGE=prd`. Set
+`SR_GOOGLE_LOGIN_ENABLED=1` to release it or `SR_GOOGLE_LOGIN_ENABLED=0` to
+disable it. The OAuth client and secret are required when sign-in is enabled.
 
 ## Upstream
 

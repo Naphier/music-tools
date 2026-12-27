@@ -44,6 +44,19 @@ describe "production runtime configuration", ->
     values.SR_GOOGLE_LOGIN_CLIENT_SECRET = "fixture-secret"
     assert.same "https://dev.example.test/auth/google/callback", production!.google_login.redirect_uri
 
+  it "keeps Google sign-in off in prd with credentials present until released", ->
+    values.SR_STAGE = "prd"
+    values.SR_PUBLIC_URL = "https://example.test"
+    values.SR_GOOGLE_LOGIN_CLIENT_ID = "fixture.apps.googleusercontent.com"
+    assert.is_nil production!.google_login
+    values.SR_GOOGLE_LOGIN_CLIENT_SECRET = "fixture-secret"
+    assert.is_nil production!.google_login
+    values.SR_GOOGLE_LOGIN_ENABLED = "1"
+    assert.same "https://example.test/auth/google/callback", production!.google_login.redirect_uri
+    values.SR_STAGE = "dev"
+    values.SR_GOOGLE_LOGIN_ENABLED = "0"
+    assert.is_nil production!.google_login
+
   it "rejects missing secrets without printing their contents", ->
     values.SR_SESSION_SECRET = nil
     assert.has_error production, "Invalid runtime secret: SR_SESSION_SECRET"
