@@ -104,13 +104,21 @@ production PostgreSQL 17 stack.
 
 ## Optional Google Drive storage
 
-Enable the Google Drive API on a Google Cloud project and create a Web
-application OAuth client with the exact site origins under Authorized JavaScript
-origins. Set the public client ID in `SR_GOOGLE_DRIVE_CLIENT_ID`. Drive defaults on
-for `SR_STAGE=dev` and off for `SR_STAGE=prd`. Set `SR_GOOGLE_DRIVE_ENABLED=1` to
-release it or `SR_GOOGLE_DRIVE_ENABLED=0` to disable it. The app requests `drive.file`
-access and keeps the short-lived token in memory. It saves separate Drive
-copies of chord sheets and new Play Along drafts.
+Enable the Google Drive API and use the same stage Web OAuth client for
+`SR_GOOGLE_DRIVE_CLIENT_ID` and `SR_GOOGLE_LOGIN_CLIENT_ID`. Keep its secret in
+`SR_GOOGLE_LOGIN_CLIENT_SECRET` and register the exact stage HTTPS callback
+`/auth/google/callback`. Drive defaults on in dev and off in prd. Override with
+`SR_GOOGLE_DRIVE_ENABLED=1` or `0`. The Login feature can be enabled separately.
+
+Drive connects to a signed-in Music Tools account using the `drive.file` scope.
+The database holds an encrypted refresh grant. The browser receives only short-lived
+access tokens. Grants issued while a Google Cloud OAuth app is in Testing
+normally expire after seven days. Deploy the database migration before enabling
+the connection.
+
+New saves live in **Napland Music Tools Saves** with a `readme.txt` and a folder
+for each tool (currently **Chord Sheets** and **Play Along**). Existing app
+saves stay available in the Drive dialog.
 
 ## Adding practice tools
 
