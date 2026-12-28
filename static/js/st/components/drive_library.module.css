@@ -9,3 +9,9 @@
     gap: var(--control-gap);
     button { width: 100%; text-align: left; overflow-wrap: anywhere; }
 }
+
+.drive_button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}

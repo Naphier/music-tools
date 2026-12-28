@@ -68,8 +68,16 @@ class extends lapis.Application
     @session.google_login = attempt
     json: { authorizationUrl: google.authorization_url settings, attempt }
 
+  "/auth/drive/start.json": post =>
+    require("helpers.google_drive").start @, config.google_drive
+
+  "/auth/drive/token.json": post =>
+    require("helpers.google_drive").access @, config.google_drive
+
   "/auth/google/callback": get =>
     @res.headers["Referrer-Policy"] = "no-referrer"
+    if type(@params.state) == "string" and @params.state\match "^drive%-"
+      return require("helpers.google_drive").callback @, config.google_drive
     google = require "helpers.google_login"
     settings = config.google_login
     attempt = google.take_attempt @session, @params.state, @current_user, os.time!
@@ -94,6 +102,7 @@ class extends lapis.Application
 
   "/logout.json": post =>
     @session.google_login = false
+    @session.google_drive = false
     @flow("login")\do_logout!
     json: { success: true }
 

@@ -56,10 +56,7 @@ class Layout extends Widget
     out.googleLoginEnabled = true if config.google_login
     out.cacheBuster = buster
     out.features = config.features
-    if require("helpers.google_features").enabled "SR_GOOGLE_DRIVE_ENABLED", os.getenv("SR_STAGE")
-      google_client_id = os.getenv "SR_GOOGLE_DRIVE_CLIENT_ID"
-      if google_client_id and google_client_id\match "^[%w_%-]+%.apps%.googleusercontent%.com$"
-        out.googleDriveClientId = google_client_id
+    out.googleDriveEnabled = true if config.google_drive
 
     out
 

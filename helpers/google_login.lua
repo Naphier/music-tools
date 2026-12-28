@@ -74,9 +74,10 @@ function M.profile(config, code, verifier, send, encode)
   if M.profile_is_valid(profile) then return profile end
 end
 
-function M.take_attempt(session, state, current_user, now)
-  local attempt = session.google_login
-  session.google_login = false
+function M.take_attempt(session, state, current_user, now, key)
+  key = key or "google_login"
+  local attempt = session[key]
+  session[key] = false
   if not attempt or type(state) ~= 'string' or state ~= attempt.state or attempt.expires < now then
     return nil
   end
