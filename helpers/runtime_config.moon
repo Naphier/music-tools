@@ -30,6 +30,7 @@ production = ->
   url = required "SR_PUBLIC_URL"
   host = url\match "^https://([%w%.%-]+)$"
   assert valid_host(host), "SR_PUBLIC_URL must be an HTTPS origin without a path"
+  session_secret = secret "SR_SESSION_SECRET", 32
   google_login = nil
   client_id = os.getenv "SR_GOOGLE_LOGIN_CLIENT_ID"
   if client_id and client_id != "" and require("helpers.google_features").enabled("SR_GOOGLE_LOGIN_ENABLED", stage)
@@ -39,11 +40,25 @@ production = ->
       client_secret: secret "SR_GOOGLE_LOGIN_CLIENT_SECRET"
       redirect_uri: "https://#{host\lower!}/auth/google/callback"
     }
+  google_drive = nil
+  drive_id = os.getenv "SR_GOOGLE_DRIVE_CLIENT_ID"
+  drive_secret = os.getenv "SR_GOOGLE_DRIVE_CLIENT_SECRET"
+  has_drive_secret = drive_secret and drive_secret != ""
+  if drive_id and drive_id != "" and (has_drive_secret or drive_id == client_id) and require("helpers.google_features").enabled("SR_GOOGLE_DRIVE_ENABLED", stage)
+    assert drive_id\match("^[%w_%-]+%.apps%.googleusercontent%.com$"), "Invalid Google Drive client ID"
+    secret_name = if has_drive_secret then "SR_GOOGLE_DRIVE_CLIENT_SECRET" else "SR_GOOGLE_LOGIN_CLIENT_SECRET"
+    google_drive = {
+      client_id: drive_id
+      client_secret: secret secret_name
+      storage_secret: session_secret
+      redirect_uri: "https://#{host\lower!}/auth/google/callback"
+    }
   {
     public_host: host\lower!
-    secret: secret "SR_SESSION_SECRET", 32
+    secret: session_secret
     session_name: "sr_#{stage}_session"
     :google_login
+    :google_drive
     features: { guitarTab: stage == "dev" }
     postgres: {
       host: required "SR_DB_HOST"

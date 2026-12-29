@@ -57,6 +57,42 @@ describe "production runtime configuration", ->
     values.SR_GOOGLE_LOGIN_ENABLED = "0"
     assert.is_nil production!.google_login
 
+  it "uses the shared web client for Drive independently of Google Login", ->
+    values.SR_GOOGLE_LOGIN_ENABLED = "0"
+    values.SR_GOOGLE_LOGIN_CLIENT_ID = "fixture.apps.googleusercontent.com"
+    values.SR_GOOGLE_LOGIN_CLIENT_SECRET = "fixture-secret"
+    values.SR_GOOGLE_DRIVE_CLIENT_ID = values.SR_GOOGLE_LOGIN_CLIENT_ID
+    config = production!
+    assert.is_nil config.google_login
+    assert.same "https://dev.example.test/auth/google/callback", config.google_drive.redirect_uri
+    assert.same config.secret, config.google_drive.storage_secret
+    values.SR_STAGE = "prd"
+    assert.is_nil production!.google_drive
+    values.SR_GOOGLE_DRIVE_ENABLED = "1"
+    assert.same values.SR_GOOGLE_DRIVE_CLIENT_ID, production!.google_drive.client_id
+
+  it "uses a dedicated Drive secret for a distinct OAuth client", ->
+    values.SR_GOOGLE_LOGIN_CLIENT_ID = "login.apps.googleusercontent.com"
+    values.SR_GOOGLE_LOGIN_CLIENT_SECRET = "login-secret"
+    values.SR_GOOGLE_DRIVE_CLIENT_ID = "drive.apps.googleusercontent.com"
+    assert.is_nil production!.google_drive
+    values.SR_GOOGLE_DRIVE_CLIENT_SECRET = ""
+    assert.is_nil production!.google_drive
+    values.SR_GOOGLE_DRIVE_CLIENT_SECRET = "drive-secret"
+    config = production!
+    assert.same values.SR_GOOGLE_DRIVE_CLIENT_ID, config.google_drive.client_id
+    assert.same "drive-secret", config.google_drive.client_secret
+    assert.same "login-secret", config.google_login.client_secret
+    assert.same "https://dev.example.test/auth/google/callback", config.google_drive.redirect_uri
+
+  it "enables a dedicated Drive client without Login credentials", ->
+    values.SR_GOOGLE_DRIVE_CLIENT_ID = "drive.apps.googleusercontent.com"
+    values.SR_GOOGLE_DRIVE_CLIENT_SECRET = "drive-secret"
+    assert.is_nil production!.google_login
+    assert.same "drive-secret", production!.google_drive.client_secret
+    values.SR_GOOGLE_DRIVE_ENABLED = "0"
+    assert.is_nil production!.google_drive
+
   it "rejects missing secrets without printing their contents", ->
     values.SR_SESSION_SECRET = nil
     assert.has_error production, "Invalid runtime secret: SR_SESSION_SECRET"

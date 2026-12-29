@@ -12,6 +12,14 @@ lapis migrate development
 createdb -h 127.0.0.1 -U postgres sightreading_test
 pg_dump -h 127.0.0.1 -U postgres --schema-only sightreading | psql -X -h 127.0.0.1 -U postgres -d sightreading_test -v ON_ERROR_STOP=1 > /dev/null
 pg_dump -h 127.0.0.1 -U postgres --data-only -t lapis_migrations sightreading | psql -X -h 127.0.0.1 -U postgres -d sightreading_test -v ON_ERROR_STOP=1 > /dev/null
+# Run the production crypto module under OpenResty, where its native library loads.
+resty -I "$PWD" -e '
+  local drive = require("helpers.google_drive")
+  local config = {storage_secret = string.rep("s", 32), client_id = "test.apps.googleusercontent.com"}
+  local sealed = drive.seal(config, 42, "sample-refresh-token")
+  assert(drive.unseal(config, 42, sealed) == "sample-refresh-token")
+  assert(not drive.unseal(config, 43, sealed))
+'
 exec_status=0
 # Compilation also produces *_spec.lua; select only source specs so each runs once.
 busted --pattern='_spec%.moon$' -o utfTerminal || exec_status=$?
