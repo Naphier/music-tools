@@ -64,7 +64,7 @@ async function main() {
       return
     }
     if (url.pathname === '/auth/google/callback') {
-      res.writeHead(302, {Location: '/account', 'Set-Cookie': ['signedIn=1; Path=/; SameSite=Lax', 'googleLinked=1; Path=/; SameSite=Lax']})
+      res.writeHead(302, {Location: '/account', 'Set-Cookie': ['signedIn=1; Path=/; SameSite=Lax', 'googleAccount=created; Path=/; SameSite=Lax']})
       res.end()
       return
     }
@@ -88,8 +88,12 @@ async function main() {
     if (/driveFixture=1/.test(req.headers.cookie || '')) session.googleDriveEnabled = true
     session.features = {guitarTab: !/guitarTab=off/.test(req.headers.cookie || '')}
     if (/googleLoginFixture=1/.test(req.headers.cookie || '')) session.googleLoginEnabled = true
-    if (session.currentUser && /googleLinked=1/.test(req.headers.cookie || '')) {
-      session.currentUser = {...session.currentUser, googleLinked: true, displayName: 'Test musician'}
+    if (session.currentUser && /googleAccount=created/.test(req.headers.cookie || '')) {
+      session.currentUser = {...session.currentUser, username: 'google-browserfixture', googleLinked: true,
+        googleCreated: true, displayName: undefined, defaultDisplayName: 'Test musician'}
+    }
+    if (session.currentUser && /googleAccount=linked/.test(req.headers.cookie || '')) {
+      session.currentUser = {...session.currentUser, googleLinked: true}
     }
     res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
   })
@@ -985,8 +989,18 @@ async function main() {
     await googlePage.waitForURL(base + '/account')
     assert.match(startData, /preview-csrf/)
     assert.match(startData, /return_to[^]*\/account/)
-    await googlePage.getByText('Google account linked', {exact: true}).waitFor()
-    assert.equal(await googlePage.getByRole('textbox', {name: 'Display name'}).inputValue(), 'Test musician')
+    await googlePage.getByText('Signed in with Google', {exact: true}).waitFor()
+    await googlePage.getByRole('link', {name: 'Test musician', exact: true}).waitFor()
+    assert.equal(await googlePage.getByRole('textbox', {name: 'Display name'}).inputValue(), '')
+    assert.equal(await googlePage.getByText('google-browserfixture', {exact: true}).count(), 0)
+    assert.equal(await googlePage.getByText('Google account linked', {exact: true}).count(), 0)
+    await googlePage.screenshot({path: path.join(out, 'google-account.png')})
+    await googleLogin.addCookies([{name: 'googleAccount', value: 'linked', url: base}])
+    await googlePage.reload()
+    await googlePage.getByText('Login username').waitFor()
+    assert.equal(await googlePage.getByText('Signed in with Google', {exact: true}).count(), 0)
+    assert.equal(await googlePage.getByText('Google account linked', {exact: true}).count(), 0)
+    assert.equal(await googlePage.getByRole('button', {name: 'Link Google account'}).count(), 0)
     await googleLogin.close()
     assert.deepEqual(errors, [])
     console.log('Browser review passed: desktop/mobile, light/dark, signed-in/out, navigation rail, theme choices, scale search, synth search and audio release, piano heights, preference sync, and login return flow.')

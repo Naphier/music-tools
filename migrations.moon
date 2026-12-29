@@ -164,3 +164,9 @@ package.loaded.migrations =
   [1795046400]: =>
     add_column "users", "google_sub", varchar null: true
     db.query "CREATE UNIQUE INDEX users_google_sub_idx ON users (google_sub) WHERE google_sub IS NOT NULL"
+
+  [1795132800]: =>
+    add_column "users", "google_created", boolean default: false
+    add_column "users", "google_profile_name", varchar null: true
+    -- Earlier Google signups did not record their creation method.
+    db.query "UPDATE users SET google_created = true WHERE google_sub IS NOT NULL AND username ~ '^google-[a-z0-9_-]{16}$'"
