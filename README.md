@@ -104,11 +104,13 @@ production PostgreSQL 17 stack.
 
 ## Optional Google Drive storage
 
-Enable the Google Drive API and use the same stage Web OAuth client for
-`SR_GOOGLE_DRIVE_CLIENT_ID` and `SR_GOOGLE_LOGIN_CLIENT_ID`. Keep its secret in
-`SR_GOOGLE_LOGIN_CLIENT_SECRET` and register the exact stage HTTPS callback
-`/auth/google/callback`. Drive defaults on in dev and off in prd. Override with
-`SR_GOOGLE_DRIVE_ENABLED=1` or `0`. The Login feature can be enabled separately.
+Enable the Google Drive API and set `SR_GOOGLE_DRIVE_CLIENT_ID` to the stage's
+Drive Web OAuth client. Set `SR_GOOGLE_DRIVE_CLIENT_SECRET` in the server runtime
+when Drive has its own client. Stages that use one client for both integrations
+can reuse `SR_GOOGLE_LOGIN_CLIENT_SECRET` by leaving the Drive secret unset.
+Register the stage's exact HTTPS `/auth/google/callback` URI for the Drive client.
+Drive defaults on in dev and off in prd. Override with
+`SR_GOOGLE_DRIVE_ENABLED=1` or `0`.
 
 Drive connects to a signed-in Music Tools account using the `drive.file` scope.
 The database holds an encrypted refresh grant. The browser receives only short-lived
