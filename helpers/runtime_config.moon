@@ -42,12 +42,14 @@ production = ->
     }
   google_drive = nil
   drive_id = os.getenv "SR_GOOGLE_DRIVE_CLIENT_ID"
-  -- The same Web OAuth client can handle Login and Drive independently.
-  if drive_id and drive_id != "" and drive_id == client_id and require("helpers.google_features").enabled("SR_GOOGLE_DRIVE_ENABLED", stage)
+  drive_secret = os.getenv "SR_GOOGLE_DRIVE_CLIENT_SECRET"
+  has_drive_secret = drive_secret and drive_secret != ""
+  if drive_id and drive_id != "" and (has_drive_secret or drive_id == client_id) and require("helpers.google_features").enabled("SR_GOOGLE_DRIVE_ENABLED", stage)
     assert drive_id\match("^[%w_%-]+%.apps%.googleusercontent%.com$"), "Invalid Google Drive client ID"
+    secret_name = if has_drive_secret then "SR_GOOGLE_DRIVE_CLIENT_SECRET" else "SR_GOOGLE_LOGIN_CLIENT_SECRET"
     google_drive = {
       client_id: drive_id
-      client_secret: secret "SR_GOOGLE_LOGIN_CLIENT_SECRET"
+      client_secret: secret secret_name
       storage_secret: session_secret
       redirect_uri: "https://#{host\lower!}/auth/google/callback"
     }
