@@ -1014,6 +1014,7 @@ async function main() {
     await trainingOverview.getByRole('button', {name: /Play Along.*Playback starts: 3/}).waitFor()
     await trainingPage.screenshot({path: path.join(out, 'training-stats-desktop.png')})
     await trainingPage.setViewportSize({width: 390, height: 844})
+    await trainingPage.getByRole('button', {name: 'Close navigation', exact: true}).first().click()
     await trainingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
     await trainingPage.screenshot({path: path.join(out, 'training-stats-mobile.png')})
     await training.close()
