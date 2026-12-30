@@ -987,7 +987,7 @@ async function main() {
       const tool = new URL(route.request().url()).searchParams.get('tool')
       return route.fulfill({json: {
         success: true,
-        stats: [],
+        stats: [{date: new Date().toISOString().slice(0, 10), ...practice[tool]}],
         overview: Object.entries(practice).map(([tool, counts]) => ({tool, ...counts})),
         summary: {best_daily_hits: practice[tool].hits, average_daily_hits: practice[tool].hits},
       }})
@@ -1014,7 +1014,7 @@ async function main() {
     await trainingOverview.getByRole('button', {name: /Play Along.*Playback starts: 3/}).waitFor()
     await trainingPage.screenshot({path: path.join(out, 'training-stats-desktop.png')})
     await trainingPage.setViewportSize({width: 390, height: 844})
-    assert.ok(await trainingPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await trainingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
     await trainingPage.screenshot({path: path.join(out, 'training-stats-mobile.png')})
     await training.close()
 

@@ -153,10 +153,13 @@ export default class StatsPage extends React.Component {
       }
     }
 
+    const chartText = getComputedStyle(document.documentElement).getPropertyValue("--text-muted").trim()
     let options = {
+      color: chartText,
       scales: {
         y: {
-          stacked: true
+          stacked: true,
+          beginAtZero: true
         }
       }
     }
@@ -193,7 +196,9 @@ export default class StatsPage extends React.Component {
         <p>Includes all recorded practice days, including days with only misses.</p>
       </section>}
       <h2>{tool.label} daily stats</h2>
-      <Line data={data} options={options} width={600} height={300} aria-label={`${tool.label} hits and misses per day`} />
+      <div className={styles.chart}>
+        <Line data={data} options={options} aria-label={`${tool.label} hits and misses per day`} />
+      </div>
       {recap && <details className={styles.share_stats}>
         <summary>Share practice stats</summary>
         <p>Copy a recap of the 15 days shown above to share wherever you like.</p>
