@@ -54,7 +54,8 @@ export default class NoteStats {
       return
     }
 
-    let timerStart = +new Date
+    const timerStart = +new Date
+    this.timerStartedAt = timerStart
     this.timerFlushTimeout = setTimeout(() => {
       let now = +new Date
       let activityTime = this.lastActivity - timerStart
@@ -162,7 +163,10 @@ export default class NoteStats {
     this.flush()
     this.disposed = true
     if (this.onPageHide) window.removeEventListener("pagehide", this.onPageHide)
-    window.clearTimeout(this.timerFlushTimeout)
+    if (this.timerFlushTimeout) {
+      window.clearTimeout(this.timerFlushTimeout)
+      this.flushTimer(this.lastActivity - this.timerStartedAt)
+    }
   }
 
   flushTimer(activityTime) {
@@ -188,9 +192,7 @@ export default class NoteStats {
 
     d.append("time_spent", `${sendTime}`)
 
-    var request = new XMLHttpRequest()
-    request.open("POST", this.timerUrl)
-    request.send(d)
+    fetch(this.timerUrl, {method: "POST", body: d, keepalive: true}).catch(() => {})
   }
 
   isOutlierTime(timeTaken) {
