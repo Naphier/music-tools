@@ -102,10 +102,44 @@ It discovers MoonScript specs once, excluding their generated Lua copies. The CI
 image uses Debian PostgreSQL 15; the private runtime integration also checks the
 production PostgreSQL 17 stack.
 
+## Optional Google Drive storage
+
+Enable the Google Drive API and set `SR_GOOGLE_DRIVE_CLIENT_ID` to the stage's
+Drive Web OAuth client. Set `SR_GOOGLE_DRIVE_CLIENT_SECRET` in the server runtime
+when Drive has its own client. Stages that use one client for both integrations
+can reuse `SR_GOOGLE_LOGIN_CLIENT_SECRET` by leaving the Drive secret unset.
+Register the stage's exact HTTPS `/auth/google/callback` URI for the Drive client.
+Drive defaults on in dev and off in prd. Override with
+`SR_GOOGLE_DRIVE_ENABLED=1` or `0`.
+
+Drive connects to a signed-in Music Tools account using the `drive.file` scope.
+The database holds an encrypted refresh grant. The browser receives only short-lived
+access tokens. Grants issued while a Google Cloud OAuth app is in Testing
+normally expire after seven days. Deploy the database migration before enabling
+the connection.
+
+New saves live in **Napland Music Tools Saves** with a `readme.txt` and a folder
+for each tool (currently **Chord Sheets** and **Play Along**). Existing app
+saves stay available in the Drive dialog.
+
 ## Adding practice tools
 
 Follow the [new-tool playbook](docs/adding-tools.md) for routes, navigation,
 state persistence, audio lifecycle, accessibility, verification, and PR previews.
+
+## Optional Google Login
+
+Create a Google Web application OAuth client with an authorized redirect URI of
+`https://<stage-host>/auth/google/callback`. Configure the OAuth consent screen
+for the intended users and the `openid email profile` scopes. Set
+`SR_GOOGLE_LOGIN_CLIENT_ID` and keep `SR_GOOGLE_LOGIN_CLIENT_SECRET` (or its
+`_FILE` equivalent) in the server runtime. Run the database migration before
+enabling sign-in. An existing user can link Google from Account after logging in
+with their password, using a Google account with the same verified email.
+
+Sign-in defaults on for `SR_STAGE=dev` and off for `SR_STAGE=prd`. Set
+`SR_GOOGLE_LOGIN_ENABLED=1` to release it or `SR_GOOGLE_LOGIN_ENABLED=0` to
+disable it. The OAuth client and secret are required when sign-in is enabled.
 
 ## Upstream
 

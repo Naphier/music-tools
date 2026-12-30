@@ -24,6 +24,8 @@ config "production", ->
   session_name runtime.session_name
   public_host runtime.public_host
   features runtime.features
+  google_login runtime.google_login if runtime.google_login
+  google_drive runtime.google_drive if runtime.google_drive
   postgres runtime.postgres
   code_cache "on"
   num_workers 3

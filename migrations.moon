@@ -7,6 +7,7 @@ import add_column, create_index, drop_index, drop_column, create_table from sche
 {
   :serial, :boolean, :varchar, :integer, :text, :foreign_key, :double, :time,
   :numeric, :enum
+
 } = schema.types
 
 package.loaded.migrations =
@@ -152,3 +153,20 @@ package.loaded.migrations =
     db.query "ALTER TABLE feedback_votes ALTER COLUMN username SET NOT NULL"
     db.query "ALTER TABLE feedback_votes ADD COLUMN comment_id bigint"
     create_index "feedback_votes", "issue_number", where: "comment_id is null"
+
+  [1795219200]: =>
+    db.query [[CREATE TABLE google_drive_connections (
+      user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      client_id varchar(255) NOT NULL,
+      encrypted_grant text NOT NULL
+    )]]
+
+  [1795046400]: =>
+    add_column "users", "google_sub", varchar null: true
+    db.query "CREATE UNIQUE INDEX users_google_sub_idx ON users (google_sub) WHERE google_sub IS NOT NULL"
+
+  [1795132800]: =>
+    add_column "users", "google_created", boolean default: false
+    add_column "users", "google_profile_name", varchar null: true
+    -- Earlier Google signups did not record their creation method.
+    db.query "UPDATE users SET google_created = true WHERE google_sub IS NOT NULL AND username ~ '^google-[a-z0-9_-]{16}$'"

@@ -1,6 +1,7 @@
 import * as React from "react"
 import {LoginRedirect} from "st/components/auth_navigation"
 
+import GoogleLogin from "st/components/google_login"
 import {getSession} from "st/app"
 import {postAuth} from "st/auth"
 import {setTitle} from "st/globals"
@@ -49,14 +50,17 @@ export default function AccountPage({onSave}) {
 
   return <div className={pageStyles.page_container}>
     <h1 className="visually_hidden">Account</h1>
-    <p>Login username <strong>{user.username}</strong></p>
-    <p>Your display name appears in the site menu and on songs you share. Leave it blank to use your username.</p>
+    {user.googleCreated ? <p>Signed in with Google</p> : <p>Login username <strong>{user.username}</strong></p>}
+    <p>Your display name appears in the site menu and on songs you share. {user.googleCreated
+      ? "Leave it blank to use your Google profile name when available."
+      : "Leave it blank to use your username."}</p>
     <form onSubmit={save}>
       <TextInputRow name="display_name" value={name} disabled={saving}
         onChange={event => setName(event.target.value)}>Display name</TextInputRow>
       {error && <div className={formStyles.form_error} role="alert">{error}</div>}
       <button className="big_button" disabled={saving}>{saving ? "Saving…" : "Save display name"}</button>
     </form>
+    <GoogleLogin linkAccount={user} returnTo="/account" />
     <Toast message={notice} onDismiss={() => setNotice("")} />
   </div>
 }

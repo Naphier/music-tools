@@ -12,7 +12,10 @@ class FormatterFlow extends Flow
     {
       id: user.id
       username: user.username
+      googleLinked: user.google_sub != nil
+      googleCreated: user.google_created == true
       displayName: user.display_name
+      defaultDisplayName: if user.google_created then user\default_display_name!
       trainerPreferences: user.trainer_preferences
     }
 

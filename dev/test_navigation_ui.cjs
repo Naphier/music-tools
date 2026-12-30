@@ -31,11 +31,43 @@ async function main() {
   await esbuild.build({absWorkingDir: root, entryPoints: ['static/js/st/main.jsx'], bundle: true,
     outfile: path.join(out, 'app.js'), nodePaths: ['static/js'], external: ['/static/fonts/*'],
     define: {ST_FRONTEND_ONLY: 'false'}})
+  let driveStarts = 0
+  let driveRefreshes = 0
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost')
     const json = (value, headers = {}) => {res.writeHead(200, {'Content-Type': 'application/json', ...headers}); res.end(JSON.stringify(value))}
     if (url.pathname === '/songs.json') return json({songs: [], my_songs: []})
     if (url.pathname === '/trainer-preferences.json') { req.resume(); req.on('end', () => json({success: true})); return }
+    if (url.pathname === '/auth/google/start.json') {
+      req.resume()
+      req.on('end', () => json({authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=browser-test'}))
+      return
+    }
+    if (url.pathname === '/auth/drive/token.json') {
+      req.resume()
+      req.on('end', () => {
+        if (!/driveConnected=1/.test(req.headers.cookie || '')) return json({connected: false})
+        driveRefreshes++
+        return json({connected: true, accessToken: 'browser-test'})
+      })
+      return
+    }
+    if (url.pathname === '/auth/drive/start.json') {
+      driveStarts++
+      req.resume()
+      req.on('end', () => json({authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?state=drive-browser'}))
+      return
+    }
+    if (url.pathname === '/auth/google/callback' && url.searchParams.get('state') === 'drive-browser') {
+      res.writeHead(200, {'Content-Type': 'text/html', 'Set-Cookie': 'driveConnected=1; Path=/; SameSite=Lax'})
+      res.end('<script>window.opener.postMessage({googleDrive:"connected"}, window.location.origin); window.close()</script>')
+      return
+    }
+    if (url.pathname === '/auth/google/callback') {
+      res.writeHead(302, {Location: '/account', 'Set-Cookie': ['signedIn=1; Path=/; SameSite=Lax', 'googleAccount=created; Path=/; SameSite=Lax']})
+      res.end()
+      return
+    }
     if (url.pathname === '/csrf-token.json') return json({csrfToken: 'preview-csrf'})
     if (['/login.json', '/register.json'].includes(url.pathname)) {
       req.resume(); req.on('end', () => json({currentUser: user}, {'Set-Cookie': 'signedIn=1; Path=/; SameSite=Lax'})); return
@@ -53,7 +85,16 @@ async function main() {
     }
     res.setHeader('Content-Type', 'text/html')
     const session = /signedIn=1/.test(req.headers.cookie || '') ? {currentUser: user} : {}
+    if (/driveFixture=1/.test(req.headers.cookie || '')) session.googleDriveEnabled = true
     session.features = {guitarTab: !/guitarTab=off/.test(req.headers.cookie || '')}
+    if (/googleLoginFixture=1/.test(req.headers.cookie || '')) session.googleLoginEnabled = true
+    if (session.currentUser && /googleAccount=created/.test(req.headers.cookie || '')) {
+      session.currentUser = {...session.currentUser, username: 'google-browserfixture', googleLinked: true,
+        googleCreated: true, displayName: undefined, defaultDisplayName: 'Test musician'}
+    }
+    if (session.currentUser && /googleAccount=linked/.test(req.headers.cookie || '')) {
+      session.currentUser = {...session.currentUser, googleLinked: true}
+    }
     res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
   })
   let browser
@@ -796,6 +837,102 @@ async function main() {
     assert.equal(await highE.inputValue(), '')
     assert.equal(await secondMeasure.count(), 0)
 
+    // Google endpoints are intercepted. This exercises both editor workflows
+    // without sending any data to a real Google account.
+    await studioPage.goto(base + '/chord-sheet')
+    await studioPage.getByRole('textbox', {name: 'Song title', exact: true}).waitFor()
+    assert.equal(await studioPage.getByRole('button', {name: 'Google Drive', exact: true}).count(), 0)
+    await studio.addCookies([{name: 'driveFixture', value: '1', url: base}, {name: 'signedIn', value: '1', url: base}])
+    await studio.route('https://accounts.google.com/o/oauth2/v2/auth?state=drive-browser', route => route.fulfill({
+      status: 302, headers: {Location: base + '/auth/google/callback?state=drive-browser'},
+    }))
+    const driveFiles = []
+    let expireDriveRequest = false
+    await studio.route(/^https:\/\/www[.]googleapis[.]com\/(?:upload\/)?drive\/v3\/files/, async route => {
+      const request = route.request()
+      const url = new URL(request.url())
+      const cors = {'access-control-allow-origin': base, 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST'}
+      if (request.method() === 'OPTIONS') return route.fulfill({status: 204, headers: cors})
+      assert.equal(request.headers().authorization, 'Bearer browser-test')
+      if (request.method() === 'POST') {
+        const boundary = request.headers()['content-type'].split('boundary=')[1]
+        const [, metadataPart, dataPart] = boundary ? request.postData().split(`--${boundary}`) : []
+        const metadata = boundary ? JSON.parse(metadataPart.split('\r\n\r\n')[1]) : request.postDataJSON()
+        const data = boundary ? dataPart.split('\r\n\r\n')[1].trim() : ''
+        const id = String(driveFiles.length + 1)
+        driveFiles.push({id, ...metadata, data, size: String(Buffer.byteLength(data))})
+        return route.fulfill({headers: cors, json: {id}})
+      }
+      const id = url.pathname.split('/').at(-1)
+      if (url.searchParams.get('alt') === 'media') {
+        if (expireDriveRequest) {
+          expireDriveRequest = false
+          return route.fulfill({status: 401, headers: cors, json: {error: 'expired'}})
+        }
+        return route.fulfill({headers: cors, contentType: 'application/json', body: driveFiles.find(file => file.id === id).data})
+      }
+      const query = url.searchParams.get('q')
+      const [, key, value] = query.match(/key='([^']+)' and value='([^']+)'/)
+      const parent = query.match(/'([^']+)' in parents/)?.[1]
+      return route.fulfill({headers: cors, json: {files: driveFiles.filter(file =>
+        file.appProperties[key] === value && (!parent || file.parents.includes(parent)))
+        .map(({id, name, size}) => ({id, name, size}))}})
+    })
+    const openDrive = async (first = false) => {
+      await studioPage.getByRole('button', {name: 'Google Drive', exact: true}).click()
+      const dialog = studioPage.getByRole('dialog', {name: 'Google Drive'})
+      if (first) await dialog.getByRole('button', {name: 'Connect Google Drive'}).click()
+      await dialog.getByRole('button', {name: 'Save a copy to Drive'}).waitFor()
+      return dialog
+    }
+    await studioPage.goto(base + '/chord-sheet')
+    const sheetTitle = studioPage.getByRole('textbox', {name: 'Song title', exact: true})
+    await sheetTitle.fill('Drive sheet')
+    await studioPage.getByRole('textbox', {name: 'Chords and lyrics'}).fill('[Dm] Practice')
+    let drive = await openDrive(true)
+    await drive.getByRole('button', {name: 'Save a copy to Drive'}).click()
+    await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).waitFor()
+    const rootFolder = driveFiles.find(file => file.name === 'Napland Music Tools Saves')
+    const chordFolder = driveFiles.find(file => file.name === 'Chord Sheets')
+    assert.deepEqual(chordFolder.parents, [rootFolder.id])
+    assert.deepEqual(driveFiles.find(file => file.name === 'Drive sheet.json').parents, [chordFolder.id])
+    const readme = driveFiles.find(file => file.name === 'readme.txt')
+    assert.deepEqual(readme.parents, [rootFolder.id])
+    assert.match(readme.data, /Napland Music Tools/)
+    await studioPage.screenshot({path: path.join(out, 'google-drive-sheet-library.png')})
+    await drive.getByRole('button', {name: 'Close', exact: true}).click()
+    await sheetTitle.fill('Temporary sheet')
+    drive = await openDrive()
+    expireDriveRequest = true
+    const refreshBeforeOpen = driveRefreshes
+    studioPage.once('dialog', dialog => dialog.accept())
+    await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).click()
+    await drive.waitFor({state: 'detached'})
+    assert.equal(await sheetTitle.inputValue(), 'Drive sheet')
+    assert.equal(driveRefreshes, refreshBeforeOpen + 1)
+
+    await studioPage.goto(base + '/new-song')
+    const songCode = studioPage.getByPlaceholder('Type some LML')
+    await songCode.fill('d5')
+    const songTitle = studioPage.locator('input[name="song[title]"]')
+    await songTitle.fill('Drive song')
+    drive = await openDrive()
+    assert.equal(await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).count(), 0)
+    await drive.getByRole('button', {name: 'Save a copy to Drive'}).click()
+    await drive.getByRole('button', {name: 'Drive song.json', exact: true}).waitFor()
+    await drive.getByRole('button', {name: 'Close', exact: true}).click()
+    await songCode.fill('e5')
+    drive = await openDrive()
+    studioPage.once('dialog', dialog => dialog.accept())
+    await drive.getByRole('button', {name: 'Drive song.json', exact: true}).click()
+    await drive.waitFor({state: 'detached'})
+    assert.equal(await songCode.inputValue(), 'd5')
+    const playAlongFolder = driveFiles.find(file => file.name === 'Play Along')
+    assert.deepEqual(playAlongFolder.parents, [rootFolder.id])
+    assert.deepEqual(driveFiles.find(file => file.name === 'Drive song.json').parents, [playAlongFolder.id])
+    assert.equal(driveFiles.filter(file => file.name === 'readme.txt').length, 1)
+    assert.equal(driveStarts, 1, 'reopening Drive and navigating across tools does not prompt again')
+
     await studio.close()
 
     const prd = await browser.newContext()
@@ -829,6 +966,42 @@ async function main() {
     await page.goto(base + '/stats')
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
+    const googleLogin = await browser.newContext()
+    const googlePage = await googleLogin.newPage()
+    await googlePage.goto(base + '/login')
+    await googlePage.getByLabel('Username', {exact: true}).waitFor()
+    assert.equal(await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).count(), 0)
+    await googleLogin.addCookies([{name: 'googleLoginFixture', value: '1', url: base}])
+    let startData
+    await googlePage.route('**/auth/google/start.json', async route => {
+      startData = route.request().postData()
+      await route.continue()
+    })
+    await googlePage.route('https://accounts.google.com/o/oauth2/v2/auth?state=browser-test', route => route.fulfill({
+      status: 302, headers: {Location: base + '/auth/google/callback?state=browser-test&code=mock-code'},
+    }))
+    await googlePage.goto(base + '/register')
+    await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).waitFor()
+    await googlePage.goto(base + '/login?return_to=%2Faccount')
+    await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).waitFor()
+    await googlePage.screenshot({path: path.join(out, 'google-login.png')})
+    await googlePage.getByRole('button', {name: 'Continue with Google', exact: true}).click()
+    await googlePage.waitForURL(base + '/account')
+    assert.match(startData, /preview-csrf/)
+    assert.match(startData, /return_to[^]*\/account/)
+    await googlePage.getByText('Signed in with Google', {exact: true}).waitFor()
+    await googlePage.getByRole('link', {name: 'Test musician', exact: true}).waitFor()
+    assert.equal(await googlePage.getByRole('textbox', {name: 'Display name'}).inputValue(), '')
+    assert.equal(await googlePage.getByText('google-browserfixture', {exact: true}).count(), 0)
+    assert.equal(await googlePage.getByText('Google account linked', {exact: true}).count(), 0)
+    await googlePage.screenshot({path: path.join(out, 'google-account.png')})
+    await googleLogin.addCookies([{name: 'googleAccount', value: 'linked', url: base}])
+    await googlePage.reload()
+    await googlePage.getByText('Login username').waitFor()
+    assert.equal(await googlePage.getByText('Signed in with Google', {exact: true}).count(), 0)
+    assert.equal(await googlePage.getByText('Google account linked', {exact: true}).count(), 0)
+    assert.equal(await googlePage.getByRole('button', {name: 'Link Google account'}).count(), 0)
+    await googleLogin.close()
     assert.deepEqual(errors, [])
     console.log('Browser review passed: desktop/mobile, light/dark, signed-in/out, navigation rail, theme choices, scale search, synth search and audio release, piano heights, preference sync, and login return flow.')
   } finally {

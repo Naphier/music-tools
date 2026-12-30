@@ -56,7 +56,7 @@ export default class Header extends React.Component {
 
     return <div className={classNames(styles.account_area, layout)}>
       {user ? <>
-        <NavLink className={styles.username} to="/account">{user.displayName || user.username}</NavLink>
+        <NavLink className={styles.username} to="/account">{user.displayName || user.defaultDisplayName || user.username}</NavLink>
         <a href="#" onClick={this.props.doLogout}>Log out</a>
       </> : <>
         <AuthLink to="/login" {...toggleActive}>Log in</AuthLink>
