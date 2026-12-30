@@ -15,16 +15,24 @@ class HitsFlow extends Flow
     assert_valid @params, {
       {"hits", is_integer: true, optional: true}
       {"misses", is_integer: true, optional: true}
+      {"activity", is_integer: true, optional: true}
     }
+
+    tool = @params.tool or "staff"
+    assert_error HourlyHits.tools[tool], "Unknown training tool"
+    if @params.tool
+      assert_error @params.account_id == tostring(@current_user.id), "Your account changed. Reload the page and try again."
 
     hits = tonumber @params.hits or 0
     misses = tonumber @params.misses or 0
 
-    if hits > 0
-      HourlyHits\increment @current_user.id, "hit", hits
+    activity = tonumber @params.activity or 0
+    assert_error activity == 0 or tool == "ear" or tool == "play-along", "This tool does not track playback"
+    for count in *{hits, misses, activity}
+      assert_error count >= 0 and count <= 10000, "Invalid training result count"
 
-    if misses > 0
-      HourlyHits\increment @current_user.id, "miss", misses
+    if hits + misses + activity > 0
+      HourlyHits\record @current_user.id, tool, hits, misses, activity
 
     true
 
@@ -35,6 +43,7 @@ class HitsFlow extends Flow
     }
 
     {:range, :offset} = opts
+    tool = opts.tool or "staff"
     range or= "30 days"
 
     offset = "#{offset or "0"} minutes"
@@ -42,14 +51,15 @@ class HitsFlow extends Flow
     -- converts dates into local time
     HourlyHits\select "
       where hour >= now() at time zone 'utc' - ?::interval
-      and user_id = ?
+      and user_id = ? and tool = ?
       group by (hour - ?::interval)::date
-    ", range, @current_user.id, offset, {
+    ", range, @current_user.id, tool, offset, {
       fields: db.interpolate_query "
         (hour - ?::interval)::date as date,
         sum(count) filter (where type = ?) as hits,
-        sum(count) filter (where type = ?) as misses
-      ", offset, HourlyHits.types.hit, HourlyHits.types.miss
+        sum(count) filter (where type = ?) as misses,
+        sum(count) filter (where type = ?) as activity
+      ", offset, HourlyHits.types.hit, HourlyHits.types.miss, HourlyHits.types.activity
     }
 
 
@@ -66,8 +76,23 @@ class HitsFlow extends Flow
       from (
         select coalesce(sum(count) filter (where type = ?), 0) as hits
         from hourly_hits
-        where user_id = ?
+        where user_id = ? and tool = ?
         group by (hour - ?::interval)::date
       ) daily
-    ", HourlyHits.types.hit, @current_user.id, offset
+    ", HourlyHits.types.hit, @current_user.id, opts.tool or "staff", offset
     rows[1]
+
+
+  get_overview: (offset=0) =>
+    assert_error @current_user
+    offset = "#{offset} minutes"
+    db.query "
+      select tool,
+        coalesce(sum(count) filter (where type = ?), 0) as hits,
+        coalesce(sum(count) filter (where type = ?), 0) as misses,
+        coalesce(sum(count) filter (where type = ?), 0) as activity
+      from hourly_hits
+      where user_id = ? and hour >=
+        date_trunc('day', (now() at time zone 'utc') - ?::interval) + ?::interval - interval '14 days'
+      group by tool
+    ", HourlyHits.types.hit, HourlyHits.types.miss, HourlyHits.types.activity, @current_user.id, offset, offset

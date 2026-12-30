@@ -1,11 +1,12 @@
 
-import {csrfToken} from "st/globals"
+import {csrfToken, FRONTEND_ONLY} from "st/globals"
 
 export default class NoteStats {
   static TIMER_SIZE = 30*1000
 
-  constructor(currentUser, opts={}) {
+  constructor(currentUser, {tool = "staff"} = {}) {
     this.currentUser = currentUser
+    this.tool = tool
     this.noteHitStats = {}
     this.lastStreak = 0
     this.streak = 0
@@ -33,6 +34,7 @@ export default class NoteStats {
     this.buffer = {
       hits: 0,
       misses: 0,
+      activity: 0,
     }
   }
 
@@ -125,45 +127,42 @@ export default class NoteStats {
     }
   }
 
-  makeThrottle(fn, wait) {
-    let timer = null
-    return () => {
-      let args = arguments
-      if (timer) {
-        return
-      }
-
-      timer = setTimeout(() => {
-        timer = null
-        fn.apply(args)
-      }, wait)
-    }
-  }
-
-  flushLater() {
-    if (!this.currentUser) {
-      return
-    }
-
-    this.flushLater = this.makeThrottle(this.flush.bind(this), 5000)
-    window.addEventListener("beforeunload", () => {
-      this.flush()
-    })
-
+  recordActivity() {
+    this.buffer.activity += 1
     this.flushLater()
   }
 
-  flush() {
-    let d = new FormData()
-    d.append("csrf_token", csrfToken())
-    for (let key in this.buffer) {
-      d.append(key, "" + this.buffer[key])
-    }
+  flushLater() {
+    if (!this.currentUser || FRONTEND_ONLY || this.disposed) return
 
-    var request = new XMLHttpRequest()
-    request.open("POST", "/hits.json")
-    request.send(d)
+    if (!this.onPageHide) {
+      this.onPageHide = () => this.flush()
+      window.addEventListener("pagehide", this.onPageHide)
+    }
+    if (!this.flushTimeout) this.flushTimeout = window.setTimeout(() => this.flush(), 5000)
+  }
+
+  flush() {
+    window.clearTimeout(this.flushTimeout)
+    this.flushTimeout = null
+    if (!this.currentUser || FRONTEND_ONLY || !Object.values(this.buffer).some(Boolean)) return
+
+    const data = new FormData()
+    data.set("csrf_token", csrfToken())
+    data.set("account_id", String(this.currentUser.id))
+    data.set("tool", this.tool)
+    for (const [key, count] of Object.entries(this.buffer)) data.set(key, String(count))
+
     this.resetBuffer()
+    // Keep short sessions when a route change, reload or tab close ends practice.
+    fetch("/hits.json", {method: "POST", body: data, keepalive: true}).catch(() => {})
+  }
+
+  dispose() {
+    this.flush()
+    this.disposed = true
+    if (this.onPageHide) window.removeEventListener("pagehide", this.onPageHide)
+    window.clearTimeout(this.timerFlushTimeout)
   }
 
   flushTimer(activityTime) {

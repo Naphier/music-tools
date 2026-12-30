@@ -37,6 +37,7 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     piano: types.bool,
     answerInput: types.string,
     playAnswer: types.func.isRequired,
+    recordAnswer: types.func.isRequired,
   }
 
   static defaultSettings() {
@@ -154,11 +155,14 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     const targetClasses = new Set(expected.map(pitch => pitch % 12))
     const selectedClasses = new Set(pitches.map(pitch => pitch % 12))
     if (selectedClasses.size !== targetClasses.size || [...selectedClasses].some(pitch => !targetClasses.has(pitch))) {
+      this.props.recordAnswer(false)
       return "Check the chord tones."
     }
     if (this.props.settings.inversions && Math.min(...pitches) % 12 !== Math.min(...expected) % 12) {
+      this.props.recordAnswer(false)
       return "Match the lowest note on the staff."
     }
+    this.props.recordAnswer(true)
     this.props.playAnswer([expected])
     this.setState(this.generateNext())
     return null
@@ -329,7 +333,9 @@ export default class ChordIdentificationExercise extends React.PureComponent {
     const [, root, quality] = answer.match(/^([A-G][#b]?)(M|m|dim)$/) || []
     const correctRoot = root && noteClass(root) === noteClass(card.chord.root)
 
-    if (correctRoot && quality === shape) {
+    const correct = Boolean(correctRoot && quality === shape)
+    this.props.recordAnswer(correct)
+    if (correct) {
       const notes = card.chord.getRange(card.octave, card.notes, card.inversion)
       const voicing = this.guitarVoicing(notes)
       const pitches = voicing

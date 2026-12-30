@@ -966,6 +966,58 @@ async function main() {
     await page.goto(base + '/stats')
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
+    const training = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'dark'})
+    await training.addCookies([{name: 'signedIn', value: '1', url: base}])
+    const practice = {
+      staff: {hits: 8, misses: 2, activity: 0},
+      ear: {hits: 3, misses: 2, activity: 4},
+      'flash-cards': {hits: 0, misses: 0, activity: 0},
+      'play-along': {hits: 14, misses: 2, activity: 3},
+    }
+    await training.route('**/hits.json', async route => {
+      const request = route.request()
+      const data = await new Response(request.postDataBuffer(), {headers: request.headers()}).formData()
+      assert.equal(data.get('account_id'), '1')
+      assert.equal(data.get('csrf_token'), 'preview-csrf')
+      const entry = practice[data.get('tool')]
+      for (const key of ['hits', 'misses', 'activity']) entry[key] += Number(data.get(key))
+      await route.fulfill({json: {success: true}})
+    })
+    await training.route('**/stats.json?*', route => {
+      const tool = new URL(route.request().url()).searchParams.get('tool')
+      return route.fulfill({json: {
+        success: true,
+        stats: [],
+        overview: Object.entries(practice).map(([tool, counts]) => ({tool, ...counts})),
+        summary: {best_daily_hits: practice[tool].hits, average_daily_hits: practice[tool].hits},
+      }})
+    })
+    const trainingPage = await training.newPage()
+    trainingPage.on('pageerror', error => errors.push(error.message))
+    await trainingPage.goto(base + '/flash-cards/note-math')
+    await trainingPage.getByRole('region', {name: 'Training', exact: true}).getByRole('link', {name: 'Play Along'}).waitFor()
+    const trainingCard = trainingPage.locator('[class*="card_row"] > div').first()
+    const [, trainingInterval, trainingRoot] = (await trainingCard.innerText()).match(/^([2-7]) of ([A-G][#b]?)/)
+    const rootPitch = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}[trainingRoot[0]] +
+      (trainingRoot[1] === '#' ? 1 : trainingRoot[1] === 'b' ? -1 : 0)
+    const trainingAnswers = trainingPage.locator('[class*="card_options"] > button')
+    await trainingAnswers.nth((rootPitch + 12) % 12).click()
+    const savedStats = trainingPage.waitForResponse(response => response.url().endsWith('/hits.json'))
+    await trainingAnswers.nth((rootPitch + intervalSteps[trainingInterval] + 12) % 12).click()
+    await trainingPage.getByRole('link', {name: 'Stats', exact: true}).click()
+    await savedStats
+    await trainingPage.reload()
+    const trainingOverview = trainingPage.getByRole('region', {name: 'Training overview'})
+    await trainingOverview.getByRole('button', {name: /Flash Cards.*1 of 2/}).waitFor()
+    await trainingOverview.getByRole('button', {name: /Ear.*Interval playbacks: 4/}).click()
+    await trainingPage.getByRole('heading', {name: 'Ear daily stats'}).waitFor()
+    await trainingOverview.getByRole('button', {name: /Play Along.*Playback starts: 3/}).waitFor()
+    await trainingPage.screenshot({path: path.join(out, 'training-stats-desktop.png')})
+    await trainingPage.setViewportSize({width: 390, height: 844})
+    assert.ok(await trainingPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await trainingPage.screenshot({path: path.join(out, 'training-stats-mobile.png')})
+    await training.close()
+
     const googleLogin = await browser.newContext()
     const googlePage = await googleLogin.newPage()
     await googlePage.goto(base + '/login')
