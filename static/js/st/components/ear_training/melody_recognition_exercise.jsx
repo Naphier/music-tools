@@ -273,7 +273,11 @@ export default class MelodyRecognitionExercise extends React.Component {
     first.push(note1)
     first.push(note2)
 
-    return this.playSong(first)
+    const timer = this.playSong(first)
+    timer.getPromise().then(reason => {
+      if (reason !== "stop") this.props.recordListening()
+    })
+    return timer
   }
 
   playCurrentSong() {

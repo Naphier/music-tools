@@ -21,9 +21,9 @@ const navigationGroups = [
     ["/", "Staff", "keyboard"],
     ["/ear-training", "Ear", "ear"],
     ["/flash-cards", "Flash Cards", "cards"],
+    ["/play-along", "Play Along", "play"],
   ]],
   ["Practice", [
-    ["/play-along", "Play Along", "play"],
     ["/drum-machine", "Drum Machine", "grid"],
     ["/piano-synth", "Piano Synthesizer", "waveform"],
     ["/chord-sheet", "Chord Sheet", "sheet"],

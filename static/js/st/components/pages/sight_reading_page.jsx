@@ -148,6 +148,7 @@ export default class SightReadingPage extends React.Component {
   componentWillUnmount() {
     this.mounted = false
     this.preferenceStore.stop()
+    this.state.stats.dispose()
     this.state.slider?.cancel()
     document.removeEventListener("fullscreenchange", this.onFullscreenChange)
     document.removeEventListener("webkitfullscreenchange", this.onFullscreenChange)

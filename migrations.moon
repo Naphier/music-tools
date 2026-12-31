@@ -170,3 +170,10 @@ package.loaded.migrations =
     add_column "users", "google_profile_name", varchar null: true
     -- Earlier Google signups did not record their creation method.
     db.query "UPDATE users SET google_created = true WHERE google_sub IS NOT NULL AND username ~ '^google-[a-z0-9_-]{16}$'"
+
+  [1795305600]: =>
+    db.query [[ALTER TABLE hourly_hits
+      ADD COLUMN tool varchar(16) NOT NULL DEFAULT 'staff',
+      ADD CONSTRAINT hourly_hits_tool_check CHECK (tool IN ('staff', 'ear', 'flash-cards', 'play-along')),
+      DROP CONSTRAINT hourly_hits_pkey,
+      ADD PRIMARY KEY (user_id, tool, hour, type)]]

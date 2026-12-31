@@ -43,6 +43,7 @@ export default class NoteMathExercise extends React.PureComponent {
     guitar: types.bool,
     piano: types.bool,
     playAnswer: types.func.isRequired,
+    recordAnswer: types.func.isRequired,
   }
 
   static defaultSettings() {
@@ -361,6 +362,7 @@ export default class NoteMathExercise extends React.PureComponent {
     const card = this.state.currentCard
     if (!card) return
 
+    this.props.recordAnswer(answerPitch === card.answerPitch)
     if (answerPitch === card.answerPitch) {
       const rootPitch = guitarPitch === undefined ? 60 + card.rootPitch : OPEN_PITCHES[card.root.string] + card.root.fret
       this.props.playAnswer([[rootPitch], [guitarPitch ?? rootPitch + card.halfSteps]])

@@ -141,7 +141,7 @@ export class PlayAlongPage extends React.Component {
     }
 
     const session = getSession()
-    this.stats = new NoteStats(session.currentUser)
+    this.stats = new NoteStats(session.currentUser, {tool: "play-along"})
 
     this.resetHitNotes()
 
@@ -405,6 +405,7 @@ export class PlayAlongPage extends React.Component {
   }
 
   componentWillUnmount() {
+    this.stats.dispose()
     if (this.state.songTimer) {
       this.state.songTimer.reset()
     }
@@ -664,6 +665,7 @@ export class PlayAlongPage extends React.Component {
     } else {
       this.resetHitNotes()
       this.state.songTimer.start(this.state.bpm)
+      this.stats.recordActivity()
     }
 
     this.forceUpdate()

@@ -1,6 +1,8 @@
 import * as React from "react"
 import {Link, NavLink} from "react-router-dom"
 import classNames from "classnames"
+import {getSession} from "st/app"
+import NoteStats from "st/note_stats"
 
 import Select from "st/components/select"
 
@@ -27,12 +29,15 @@ export default class EarTrainingPage extends React.Component {
   constructor(props) {
     super(props)
     this.state = {}
+    this.stats = new NoteStats(getSession().currentUser, {tool: "ear"})
+  }
+
+  componentWillUnmount() {
+    this.stats.dispose()
   }
 
   onMidiMessage(message) {
-    if (this.currentExercise) {
-      this.currentExercise.onMidiMessage(message)
-    }
+    this.currentExercise?.onMidiMessage?.(message)
   }
 
   render() {
@@ -89,7 +94,12 @@ export default class EarTrainingPage extends React.Component {
       midi: this.props.midi,
       midiOutput: this.props.midiOutput,
       midiInput: this.props.midiInput,
-      toggleSidebarButton
+      toggleSidebarButton,
+      recordAnswer: correct => {
+        if (correct) this.stats.hitNotes([])
+        else this.stats.missNotes([])
+      },
+      recordListening: () => this.stats.recordActivity(),
     }
 
     switch (this.props.exercise) {
