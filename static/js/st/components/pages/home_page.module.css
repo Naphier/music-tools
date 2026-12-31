@@ -10,7 +10,7 @@
 
 .start {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(250px, .55fr);
+    grid-template-columns: minmax(0, 32rem) minmax(250px, 25rem);
     gap: var(--panel-gap);
     margin-bottom: 22px;
 
@@ -24,22 +24,23 @@
     border: 1px solid var(--border-color);
     border-radius: var(--radius-panel);
     background: var(--surface);
-    padding: clamp(14px, 2.7vw, 28px);
+    padding: clamp(14px, 2.1vw, 22px);
 }
 
 .intro {
     background: linear-gradient(140deg, var(--accent-surface), var(--surface) 74%);
 
     h1 {
-        margin: 0;
-        font-size: clamp(27px, 4vw, 46px);
+        margin: 0 0 12px;
+        font-size: clamp(22px, 2.7vw, 32px);
+        overflow-wrap: anywhere;
         line-height: 1.08;
         letter-spacing: -.035em;
     }
 }
 
-.intro p, .output p {
-    margin: 10px 0 16px;
+.output p {
+    margin: 7px 0 10px;
     color: var(--text-muted);
 }
 
@@ -62,6 +63,7 @@
 .action, .primary {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     padding: 7px 12px;
     min-height: 36px;
     box-sizing: border-box;
@@ -73,6 +75,10 @@
     text-decoration: none;
 
     &:hover { background: var(--surface-muted); }
+}
+
+.gated {
+    color: var(--text-muted);
 }
 
 .primary {

@@ -2,9 +2,11 @@ import * as React from "react"
 import {Link} from "react-router-dom"
 
 import {getSession} from "st/app"
+import {authUrl} from "st/auth"
 import {setTitle} from "st/globals"
 import {availableToolGroups} from "st/tool_navigation"
 import {AuthLink} from "st/components/auth_navigation"
+import Lightbox from "st/components/lightbox"
 import {ActionIcon, IconChordLab} from "st/components/control_icons"
 
 import styles from "./home_page.module.css"
@@ -12,7 +14,10 @@ import styles from "./home_page.module.css"
 export default function HomePage({outputType, output, onChangeOutput}) {
   const [testing, setTesting] = React.useState(false)
   const [error, setError] = React.useState("")
+  const [showStatsPrompt, setShowStatsPrompt] = React.useState(false)
   const session = getSession()
+  const user = session?.currentUser
+  const name = user && (user.displayName || user.defaultDisplayName || user.username)
   const outputName = outputType === "internal" ? "Internal piano" :
     outputType === "none" ? "Off" : output?.output?.name || "MIDI device unavailable"
 
@@ -40,14 +45,17 @@ export default function HomePage({outputType, output, onChangeOutput}) {
   return <main className={styles.page}>
     <section className={styles.start} aria-labelledby="home-heading">
       <div className={styles.intro}>
-        <h1 id="home-heading">Napland Music Tools</h1>
-        <p>Read music, train your ear, and play along.</p>
+        <h1 id="home-heading">{user ? `Welcome back, ${name}` : "Welcome to Napland Music Tools"}</h1>
         <div className={styles.actions}>
-          <Link to="/staff" className={styles.primary} onClick={() => warmAudio("/staff")}>Start Staff training</Link>
-          {session?.currentUser ? <Link to="/stats" className={styles.action}>View stats</Link> : <>
-            <AuthLink to="/login" className={styles.action}>Sign in</AuthLink>
+          {user ? <Link to="/stats" className={styles.action}><ActionIcon name="stats" size={16} /> View stats</Link> : <>
+            <AuthLink to="/login" className={styles.primary}>Log in</AuthLink>
             <AuthLink to="/register" className={styles.action}>Create account</AuthLink>
+            <button type="button" className={`${styles.action} ${styles.gated}`} aria-haspopup="dialog"
+              onClick={() => setShowStatsPrompt(true)}><ActionIcon name="stats" size={16} /> View stats</button>
           </>}
+          <Link to="/account" className={styles.action} aria-label="Account" title="Account">
+            <ActionIcon name="account" size={18} />
+          </Link>
         </div>
       </div>
       <section className={styles.output} aria-labelledby="home-output-heading">
@@ -57,7 +65,9 @@ export default function HomePage({outputType, output, onChangeOutput}) {
           <button type="button" disabled={!output || testing} onClick={testNote}>
             {testing ? "Preparing audio…" : "Play test note"}
           </button>
-          <button type="button" onClick={onChangeOutput}>Change output</button>
+          <button type="button" className={styles.action} onClick={onChangeOutput}>
+            <ActionIcon name="plug" size={16} /> Change output
+          </button>
         </div>
         {error && <p role="alert">{error}</p>}
       </section>
@@ -73,5 +83,14 @@ export default function HomePage({outputType, output, onChangeOutput}) {
         </ul>
       </section>)}
     </nav>
+
+    {showStatsPrompt && <Lightbox ariaLabelledby="stats-account-heading" onClose={() => setShowStatsPrompt(false)}>
+      <h2 id="stats-account-heading">View stats</h2>
+      <p>You need an account to view your practice stats.</p>
+      <div className={styles.actions}>
+        <Link to={authUrl("/register", {pathname: "/stats"})} className={styles.primary}>Create account</Link>
+        <button type="button" onClick={() => setShowStatsPrompt(false)}>Close</button>
+      </div>
+    </Lightbox>}
   </main>
 }
