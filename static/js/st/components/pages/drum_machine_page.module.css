@@ -12,9 +12,9 @@
 .play { --control-fill: var(--button-color); --control-color: var(--text-on-accent); --control-border: var(--button-color); }
 .sectionHeader { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .help { color: var(--body-color); }
-.scroll { overflow-x: auto; padding-bottom: 8px; }
-.grid { --step-width: 48px; --step-height: 19px; border-collapse: separate; border-spacing: 3px 5px; width: max-content; table-layout: fixed; }
-.grid th { font-size: 12px; width: var(--step-width); padding: 0; text-align: center; }
+.scroll { overflow-x: auto; padding-bottom: 8px; scroll-padding-inline-start: 128px; }
+.grid { --step-size: 40px; border-collapse: separate; border-spacing: 3px 4px; width: max-content; table-layout: fixed; }
+.grid th { font-size: 12px; width: var(--step-size); padding: 0; text-align: center; }
 .grid th.quarter { font-size: 18px; font-weight: 700; }
 .grid th.eighth { font-size: 14px; font-weight: 600; }
 .grid th.sixteenth { font-size: 10px; font-weight: 400; }
@@ -23,7 +23,7 @@
 .grid th button {
   --control-fill: var(--drum-label-background);
   --control-color: var(--drum-label-color);
-  --control-height: var(--step-height);
+  --control-height: var(--step-size);
   --control-border: var(--border-color);
   width: 100%;
   padding: 0 6px;
@@ -33,11 +33,12 @@
 .grid .step {
   --control-fill: var(--drum-step-background);
   --control-color: var(--text-muted);
-  --control-height: var(--step-height);
+  --control-height: var(--step-size);
   --control-border: var(--drum-step-border);
   display: block;
-  width: var(--step-width);
-  height: var(--step-height);
+  box-sizing: border-box;
+  width: var(--step-size);
+  height: var(--step-size);
   padding: 0;
   line-height: 1;
 }
@@ -68,7 +69,6 @@
 @media (max-width: 800px) {
   .heading { align-items: flex-start; flex-direction: column; }
   .patternManager { align-self: flex-end; }
-  .grid { --step-width: 32px; }
 }
-@media (pointer: coarse) { .grid { --step-height: 24px; } }
+@media (pointer: coarse) { .grid { --step-size: 44px; } }
 @media (max-width: 450px) { .page { padding: 20px 10px; } .panel { padding: 12px; } .presets { grid-template-columns: repeat(2, 1fr); } }

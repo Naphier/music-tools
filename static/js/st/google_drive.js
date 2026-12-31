@@ -10,7 +10,7 @@ Each subfolder holds saves from a different tool. To open a save, visit the tool
 that created it and choose Google Drive. The JSON files store your editable
 music data.
 `
-const collections = {"chord-sheet": "Chord Sheets", "song-draft": "Play Along"}
+const collections = {"chord-sheet": "Chord Sheets", "guitar-tab": "Guitar Tabs", "song-draft": "Play Along"}
 export const DRIVE_FILE_LIMIT = 1024 * 1024
 
 async function driveAuth(endpoint, accountId) {

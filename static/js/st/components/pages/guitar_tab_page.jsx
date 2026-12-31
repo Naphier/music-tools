@@ -2,10 +2,11 @@ import * as React from "react"
 import {downloadFile} from "st/browser_download"
 import {setTitle} from "st/globals"
 import {
-  blankMeasure, blankTab, exportTab, isTabFret, readTabDraft, updateTabFret,
+  blankMeasure, blankTab, exportTab, exportTabProject, importTabProject, isTabFret, readTabDraft, updateTabFret,
   TAB_LABELS, TAB_LIMIT, TAB_STEPS, TAB_STRINGS, TAB_TITLE_LIMIT,
 } from "st/guitar_tab"
 import {ActionIcon} from "st/components/control_icons"
+import DriveLibrary from "st/components/drive_library"
 import Toast from "st/components/toast"
 import ui from "../ui.module.css"
 import styles from "./guitar_tab_page.module.css"
@@ -25,6 +26,8 @@ export default function GuitarTabPage() {
   const editor = React.useRef(null)
   const {title, measures} = draft
   const valid = measures.every(measure => measure.every(row => row.every(isTabFret)))
+  const hasDraft = Boolean(title.trim()) || measures.length > 1 ||
+    measures.some(measure => measure.some(row => row.some(fret => fret !== "")))
 
   React.useEffect(() => { setTitle("Guitar Tab") }, [])
   React.useEffect(() => {
@@ -50,9 +53,16 @@ export default function GuitarTabPage() {
   }
 
   function newTab() {
-    const hasDraft = title.trim() || measures.some(measure => measure.some(row => row.some(fret => fret !== "")))
     if (hasDraft && !window.confirm("Replace this draft with a blank tab? Download it first if you want to keep a copy.")) return
     setDraft(blankTab())
+  }
+
+  function openDriveTab(text) {
+    const tab = importTabProject(text)
+    if (hasDraft && !window.confirm("Replace the current editor with this Drive tab? Drive saves will be kept.")) return false
+    setDraft(tab)
+    setMessage("Opened a guitar tab from Google Drive.")
+    return true
   }
 
   function moveFocus(event, string, column) {
@@ -94,6 +104,8 @@ export default function GuitarTabPage() {
           onClick={() => downloadFile(exportTab(draft), "guitar-tab.txt", "text/plain;charset=utf-8")}>
           <ActionIcon name="download" />
         </button>
+        <DriveLibrary kind="guitar-tab" title={title} canSave={valid && hasDraft}
+          serialize={() => exportTabProject(draft)} onOpen={openDriveTab} />
       </div>
       <p className={styles.hint}>Standard tuning. Enter frets 0–24. Leave a slot blank for silence.</p>
       {!valid && <p role="alert">Frets must be between 0 and 24.</p>}
