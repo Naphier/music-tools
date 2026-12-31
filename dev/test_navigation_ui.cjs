@@ -95,7 +95,7 @@ async function main() {
     if (session.currentUser && /googleAccount=linked/.test(req.headers.cookie || '')) {
       session.currentUser = {...session.currentUser, googleLinked: true}
     }
-    res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
+    res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:window.testMidiAccess});</script><script src="/bundle.js"></script></body></html>`)
   })
   let browser
   try {
@@ -294,11 +294,22 @@ async function main() {
     const welcome = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})
     await welcome.addInitScript(() => {
       localStorage.setItem('napland:theme', 'system')
+      window.testMidiMessages = []
+      window.testMidiInput = {name: 'Test MIDI keys'}
+      window.testMidiAccess = async () => ({
+        inputs: new Map([['keys', window.testMidiInput]]),
+        outputs: new Map([['synth', {id: 'synth', name: 'Test MIDI synth', send: data => window.testMidiMessages.push([...data])}]]),
+      })
       window.homePianoNotes = 0
       const start = AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start = function(...args) {
         window.homePianoNotes += 1
         return start.apply(this, args)
+      }
+      const connect = AudioNode.prototype.connect
+      AudioNode.prototype.connect = function(destination, ...args) {
+        if (this instanceof GainNode && destination instanceof AudioDestinationNode) window.homePianoGain = this.gain
+        return connect.call(this, destination, ...args)
       }
     })
     const welcomePage = await welcome.newPage()
@@ -333,6 +344,26 @@ async function main() {
     await home.getByText('Internal piano', {exact: true}).waitFor()
     await home.getByRole('button', {name: 'Play test note'}).click()
     await welcomePage.waitForFunction(() => window.homePianoNotes > 0)
+    const homeVolume = home.getByRole('slider', {name: 'Internal piano volume'})
+    assert.equal(await homeVolume.inputValue(), '100')
+    const checkGain = gain => welcomePage.waitForFunction(target => Math.abs(window.homePianoGain?.value - target) < 0.01, gain)
+    await checkGain(1)
+    await homeVolume.press('End')
+    await checkGain(1.5)
+    await homeVolume.press('Home')
+    await checkGain(0)
+    await homeVolume.fill('75')
+    await checkGain(0.75)
+    const setup = welcomePage.getByRole('dialog', {name: 'Device Setup'})
+    const deviceVolume = setup.getByRole('slider', {name: 'Internal piano volume'})
+    await welcomePage.getByRole('button', {name: 'MIDI device setup'}).click()
+    assert.equal(await deviceVolume.inputValue(), '75')
+    assert.equal(await setup.getByRole('button', {name: /save/i}).count(), 0)
+    await deviceVolume.fill('125')
+    await checkGain(1.25)
+    await welcomePage.screenshot({path: path.join(out, 'device-setup-desktop-light.png'), animations: 'disabled'})
+    await setup.getByRole('button', {name: 'Close device setup'}).click()
+    assert.equal(await homeVolume.inputValue(), '125')
     await welcomePage.screenshot({path: path.join(out, 'home-desktop-light.png')})
     assert.equal(await home.getByRole('link', {name: 'Start Staff training'}).count(), 0)
     await browse.getByRole('link', {name: 'Staff', exact: true}).click()
@@ -360,12 +391,35 @@ async function main() {
     await welcomePage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
     await welcomePage.screenshot({path: path.join(out, 'home-mobile-dark.png')})
     await home.getByRole('button', {name: 'Change output'}).click()
-    const setup = welcomePage.getByRole('dialog', {name: 'Device Setup'})
-    await setup.getByRole('combobox').selectOption('none')
-    await setup.getByRole('button', {name: 'Save selections'}).click()
+    assert.equal(await deviceVolume.inputValue(), '125')
+    await welcomePage.screenshot({path: path.join(out, 'device-setup-mobile-dark.png'), animations: 'disabled'})
+    const outputType = setup.getByRole('combobox', {name: 'Output type'})
+    await outputType.selectOption('none')
+    assert.equal(await deviceVolume.count(), 0)
+    assert.equal(await welcomePage.evaluate(() => localStorage.getItem('defaults:outputDeviceType')), 'none')
     await welcomePage.reload()
     await home.getByText('Off', {exact: true}).waitFor()
     assert.ok(await home.getByRole('button', {name: 'Play test note'}).isDisabled())
+    await home.getByRole('button', {name: 'Change output'}).click()
+    await setup.getByRole('button', {name: 'Test MIDI keys'}).click()
+    await setup.getByRole('checkbox', {name: 'Forward MIDI input to output'}).check()
+    await outputType.selectOption('midi')
+    await setup.getByRole('button', {name: 'Test MIDI synth'}).click()
+    await setup.getByRole('combobox', {name: 'Instrument'}).selectOption('24')
+    await setup.getByRole('button', {name: 'Play test note'}).click()
+    await welcomePage.waitForFunction(() => window.testMidiMessages.some(([command, pitch, velocity]) => command === 144 && pitch === 60 && velocity > 0))
+    await welcomePage.reload()
+    await home.getByText('Test MIDI synth', {exact: true}).waitFor()
+    await welcomePage.getByRole('button', {name: 'MIDI device: Test MIDI keys'}).click()
+    assert.ok(await setup.getByRole('checkbox', {name: 'Forward MIDI input to output'}).isChecked())
+    assert.equal(await setup.getByRole('combobox', {name: 'Instrument'}).inputValue(), '24')
+    await setup.getByRole('button', {name: 'Test MIDI keys'}).click()
+    assert.equal(await welcomePage.evaluate(() => window.testMidiInput.onmidimessage), undefined)
+    await outputType.selectOption('internal')
+    assert.equal(await deviceVolume.inputValue(), '125')
+    await welcomePage.keyboard.press('Escape')
+    await setup.waitFor({state: 'hidden'})
+    assert.equal(await homeVolume.inputValue(), '125')
     await welcome.close()
 
     const studio = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})

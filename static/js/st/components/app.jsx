@@ -24,6 +24,7 @@ import Header from "st/components/header"
 import HomePage from "st/components/pages/home_page"
 
 import DevicePickerLightbox from "st/components/device_picker_lightbox"
+import {MAX_PIANO_VOLUME} from "st/components/piano_volume"
 
 import {dispatch, trigger} from "st/events"
 import {readConfig, writeConfig} from "st/config"
@@ -42,54 +43,50 @@ class Layout extends React.Component {
     super(props)
     const savedOutput = readConfig("defaults:outputDeviceType")
     const device = ["internal", "none", "midi"].includes(savedOutput) ? savedOutput : "internal"
-    let midiOutputChannel
-    if (device == "internal") {
-      midiOutputChannel = SampleOutput.getInstance()
-    }
+    const savedVolume = readConfig("defaults:pianoVolume")
+    const pianoVolume = Number.isInteger(savedVolume) && savedVolume >= 0 && savedVolume <= MAX_PIANO_VOLUME
+      ? savedVolume : 100
+    this.pianoOutput = SampleOutput.getInstance()
+    this.pianoOutput.setVolume(pianoVolume / 100)
 
     this.state = {
       outputDeviceType: device,
       forwardMidi: readConfig("defaults:forwardMidi") == 1,
-      midiOutputChannel
+      midiOutputChannel: device === "internal" ? this.pianoOutput : null,
+      pianoVolume,
     }
 
     if (navigator.requestMIDIAccess) {
       navigator.requestMIDIAccess().then(
         midi => {
-          this.setState({midi}, () => {
-            this.loadDefaultSettings()
-          })
+          const midiOutput = this.state.outputDeviceType === "midi" ? {midiOutputChannel: this.savedMidiOutput(midi)} : {}
+          this.setState({midi, ...midiOutput}, this.loadDefaultMidiInput)
         },
         error => console.warn("failed to get MIDI")) // TODO: we shoudl show some kind of error lightbox possibly?
     }
   }
 
-  loadDefaultSettings() {
+  savedMidiOutput(midi = this.state.midi) {
     const savedOutput = readConfig("defaults:midiOutput")
-    if (this.state.outputDeviceType === "midi" && savedOutput &&
+    if (midi && savedOutput &&
         Number.isInteger(savedOutput.channel) && savedOutput.channel >= 0 && savedOutput.channel <= 15 &&
         Number.isInteger(savedOutput.program) && savedOutput.program >= 0 && savedOutput.program <= 127) {
-      const outputs = [...this.state.midi.outputs.values()]
-      const midiOutputIdx = outputs.findIndex(output => output.id === savedOutput.id)
-      if (midiOutputIdx >= 0) {
-        const midiOutputChannel = new MidiChannel(outputs[midiOutputIdx], savedOutput.channel)
-        midiOutputChannel.setInstrument(savedOutput.program)
-        this.setState({midiOutputChannel, midiOutputIdx})
+      const outputs = [...midi.outputs.values()]
+      const output = outputs.find(output => output.id === savedOutput.id)
+      if (output) {
+        const channel = new MidiChannel(output, savedOutput.channel)
+        channel.setInstrument(savedOutput.program)
+        return channel
       }
     }
+    return null
+  }
 
+  loadDefaultMidiInput = () => {
     const defaultMidiInput = readConfig("defaults:midiIn")
     if (defaultMidiInput) {
-      const inputs = this.midiInputs()
-      if (inputs) {
-        let idx = 0
-        for (let input of this.midiInputs()) {
-          if (input.name == defaultMidiInput) {
-            this.setInput(idx)
-          }
-          idx++
-        }
-      }
+      const index = this.midiInputs().findIndex(input => input.name === defaultMidiInput)
+      if (index >= 0) this.setInput(index)
     }
   }
 
@@ -111,11 +108,7 @@ class Layout extends React.Component {
           currentLightbox: lb
         })
       },
-      "pickMidi": (e) => {
-        this.setState({
-          currentLightbox: this.renderMidiLightbox()
-        })
-      }
+      "pickMidi": this.openDeviceSetup,
     })
   }
 
@@ -154,7 +147,8 @@ class Layout extends React.Component {
 
       <Routes>
         <Route path="/" element={<HomePage outputType={this.state.outputDeviceType} output={this.state.midiOutputChannel}
-          onChangeOutput={() => this.setState({currentLightbox: this.renderMidiLightbox()})} />} />
+          onChangeOutput={this.openDeviceSetup} pianoVolume={this.state.pianoVolume}
+          onPianoVolumeChange={this.setPianoVolume} />} />
         <Route path="/staff" element={<SightReadingPage {...pageProps} />} />
         <Route path="/staff2" element={<SightReadingPage useStaffTwo={true} {...pageProps} />} />
         <Route path="/login" element={<LoginPage/>} />
@@ -215,7 +209,9 @@ class Layout extends React.Component {
   renderCurrentLightbox() {
     if (!this.state.currentLightbox) { return }
 
-    let lb = React.cloneElement(this.state.currentLightbox, {
+    const lightbox = this.state.currentLightbox === "deviceSetup"
+      ? this.renderMidiLightbox() : this.state.currentLightbox
+    let lb = React.cloneElement(lightbox, {
       ref: "currentLightbox",
       ...this.midiProps()
     })
@@ -258,27 +254,21 @@ class Layout extends React.Component {
       return
     }
 
-    let input = this.midiInputs()[idx]
-
-    if (!input) {
-      this.setState({
-        midiInput: null,
-        midiInputIdx: null,
-      })
-      return
-    }
+    const input = this.midiInputs()?.[idx]
 
     if (this.state.midiInput) {
       console.log(`Unbinding: ${this.state.midiInput.name}`)
       this.state.midiInput.onmidimessage = undefined
     }
 
-    console.log(`Binding to: ${input.name}`)
-    input.onmidimessage = this.onMidiMessage.bind(this)
+    if (input) {
+      console.log(`Binding to: ${input.name}`)
+      input.onmidimessage = this.onMidiMessage.bind(this)
+    }
 
     this.setState({
       midiInput: input,
-      midiInputIdx: idx,
+      midiInputIdx: input ? idx : null,
     })
 
     return input
@@ -298,39 +288,42 @@ class Layout extends React.Component {
     }
   }
 
+  openDeviceSetup = () => this.setState({currentLightbox: "deviceSetup"})
+
+  setPianoVolume = pianoVolume => {
+    this.pianoOutput.setVolume(pianoVolume / 100)
+    this.setState({pianoVolume})
+    writeConfig("defaults:pianoVolume", pianoVolume)
+  }
+
+  setOutputType = outputDeviceType => {
+    const midiOutputChannel = outputDeviceType === "internal" ? this.pianoOutput
+      : outputDeviceType === "midi" ? this.savedMidiOutput() : null
+    this.setState({outputDeviceType, midiOutputChannel})
+    writeConfig("defaults:outputDeviceType", outputDeviceType)
+  }
+
+  setMidiOutput = output => {
+    this.setState({midiOutputChannel: output})
+    writeConfig("defaults:midiOutput", output ? {
+      id: output.output.id, channel: output.channel, program: output.lastProgramNumber,
+    } : undefined)
+  }
+
   renderMidiLightbox() {
     return <DevicePickerLightbox ariaLabelledby="device-setup-heading"
       forwardMidi={this.state.forwardMidi}
       selectedInputIdx={this.state.midiInputIdx}
       selectedOutputChannel={this.state.midiOutputChannel}
-      selectedOutputIdx={this.state.midiOutputIdx}
       selectedOutputDeviceType={this.state.outputDeviceType}
-
-      onClose={lb => {
-        let config = lb.midiConfiguration()
-        let input = this.setInput(config.inputIdx)
-
-        let output = config.outputChannel
-
-        if (config.outputDeviceType == "internal") {
-          output = SampleOutput.getInstance()
-        }
-
-        this.setState({
-          forwardMidi: config.forwardMidi,
-          midiOutputChannel: output,
-          midiOutputIdx: config.outputIdx,
-          outputDeviceType: config.outputDeviceType,
-        })
-
-        writeConfig("defaults:midiIn", input ? input.name : undefined)
-        writeConfig("defaults:forwardMidi", config.forwardMidi ? "1" : undefined)
-        writeConfig("defaults:outputDeviceType", config.outputDeviceType)
-        if (output instanceof MidiChannel) {
-          writeConfig("defaults:midiOutput", {
-            id: output.output.id, channel: output.channel, program: output.lastProgramNumber,
-          })
-        }
+      pianoVolume={this.state.pianoVolume}
+      onPianoVolumeChange={this.setPianoVolume}
+      onOutputTypeChange={this.setOutputType}
+      onMidiOutputChange={this.setMidiOutput}
+      onInputChange={idx => writeConfig("defaults:midiIn", this.setInput(idx)?.name)}
+      onForwardMidiChange={forwardMidi => {
+        this.setState({forwardMidi})
+        writeConfig("defaults:forwardMidi", forwardMidi ? "1" : undefined)
       }} />
   }
 }

@@ -35,7 +35,7 @@ export default class Select extends React.Component {
     let current = this.currentOption()
 
     return <div className={classNames(styles.select_component, this.props.className)}>
-      <select value={current.value} name={this.props.name} onChange={e => this.onChange(e)}>
+      <select id={this.props.id} value={current.value} name={this.props.name} onChange={e => this.onChange(e)}>
         {this.props.options.map(option => <option key={option.value} value={option.value}>{option.name}</option>)}
       </select>
     </div>

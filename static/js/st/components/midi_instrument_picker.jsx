@@ -12,7 +12,8 @@ import * as types from "prop-types"
 export default class MidiInstrumentPicker extends React.PureComponent {
   static propTypes = {
     midi: types.object.isRequired,
-    defaultChannel: types.object,
+    channel: types.object,
+    onChange: types.func.isRequired,
   }
 
   constructor(props) {
@@ -23,7 +24,7 @@ export default class MidiInstrumentPicker extends React.PureComponent {
       outInstrument: 0,
     }
 
-    let c = this.props.defaultChannel
+    let c = this.props.channel
     if (c) {
       this.state.outChannel = c.channel
       this.state.outInstrument = c.lastProgramNumber
@@ -35,6 +36,20 @@ export default class MidiInstrumentPicker extends React.PureComponent {
     }
   }
 
+  updateSelection(changes) {
+    this.setState(changes, () => {
+      const {outputIdx, outChannel, outInstrument} = this.state
+      const output = this.midiOutputs()[outputIdx]
+      if (output) {
+        const channel = new MidiChannel(output, outChannel)
+        channel.setInstrument(outInstrument)
+        this.props.onChange(channel)
+      } else if (changes.outputIdx === null) {
+        this.props.onChange(null)
+      }
+    })
+  }
+
   render() {
     return <div className={styles.midi_instrument_picker_component}>
       <div className={styles.midi_options}>
@@ -44,7 +59,7 @@ export default class MidiInstrumentPicker extends React.PureComponent {
             min={1}
             max={16}
             onChange={(value) => {
-              this.setState({outChannel: value - 1})
+              this.updateSelection({outChannel: value - 1})
             }}
             value={this.state.outChannel + 1} />
           <span>{this.state.outChannel + 1}</span>
@@ -54,7 +69,7 @@ export default class MidiInstrumentPicker extends React.PureComponent {
           <Select
             className={styles.select_component}
             value={this.state.outInstrument}
-            onChange={v => this.setState({ outInstrument: v})}
+            onChange={v => this.updateSelection({outInstrument: Number(v)})}
             options={[
               { name: "Piano", value: 0 },
               { name: "Celesta", value: 8 },
@@ -74,34 +89,17 @@ export default class MidiInstrumentPicker extends React.PureComponent {
       </div>
 
       <MidiSelector
-        defaultIdx={this.state.outputIdx}
-        onChange={idx => this.setState({ outputIdx: idx })}
+        selectedIdx={this.state.outputIdx}
+        onChange={idx => this.updateSelection({outputIdx: idx})}
         midiOptions={this.midiOutputs()} />
 
       <div className={styles.midi_instrument_test_buttons}>
         <button
-          onClick={e => {
-            e.preventDefault()
-            this.getCurrentChannel().testNote()
-          }}
-          disabled={this.state.outputIdx == null}>Play test note</button>
+          type="button"
+          onClick={() => this.props.channel?.testNote()}
+          disabled={!this.props.channel}>Play test note</button>
       </div>
     </div>
-  }
-
-  getCurrentChannel() {
-    if (this.state.outputIdx == null || this.state.outInstrument == null) {
-      return null
-    }
-
-    let output = this.midiOutputs()[this.state.outputIdx]
-    let channel = new MidiChannel(output, this.state.outChannel)
-    channel.setInstrument(this.state.outInstrument)
-    return channel
-  }
-
-  getSelectedIdx() {
-    return this.state.outputIdx
   }
 
   midiOutputs() {
