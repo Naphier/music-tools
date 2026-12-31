@@ -49,7 +49,7 @@ export default class DevicePickerLightbox extends Lightbox {
   renderOutputPicker() {
     let outputDetails
 
-    if (this.state.outputDeviceType == "midi") {
+    if (this.state.outputDeviceType == "midi" && this.props.midi) {
       let channel = this.props.selectedOutputChannel
 
       // don't let sample output go into midi picker
@@ -69,7 +69,7 @@ export default class DevicePickerLightbox extends Lightbox {
       {value: "none", name: "None"},
     ]
 
-    if (this.props.midi) {
+    if (this.props.midi || this.state.outputDeviceType === "midi") {
       devices.push({value: "midi", name: "MIDI Device"})
     }
 
@@ -86,6 +86,7 @@ export default class DevicePickerLightbox extends Lightbox {
         />
       </div>
 
+      {this.state.outputDeviceType === "midi" && !this.props.midi && <p>MIDI output is unavailable in this browser.</p>}
       {outputDetails}
     </section>
   }
@@ -123,7 +124,7 @@ export default class DevicePickerLightbox extends Lightbox {
     }
 
     return <div>
-      <h2>Device Setup</h2>
+      <h2 id="device-setup-heading">Device Setup</h2>
 
       {midiSetup}
       {this.renderOutputPicker()}

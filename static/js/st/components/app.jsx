@@ -21,6 +21,7 @@ import ChordLabPage from "st/components/pages/chord_lab_page"
 import ChordSheetPage from "st/components/pages/chord_sheet_page"
 import ChordReferencePage from "st/components/pages/chord_reference_page"
 import Header from "st/components/header"
+import HomePage from "st/components/pages/home_page"
 
 import DevicePickerLightbox from "st/components/device_picker_lightbox"
 
@@ -34,11 +35,13 @@ import * as React from "react"
 import {BrowserRouter, Route, Routes, Navigate} from "react-router-dom"
 
 import {SampleOutput} from "st/sample_output"
+import {MidiChannel} from "st/midi"
 
 class Layout extends React.Component {
   constructor(props) {
     super(props)
-    let device = readConfig("defaults:outputDeviceType") || "none"
+    const savedOutput = readConfig("defaults:outputDeviceType")
+    const device = ["internal", "none", "midi"].includes(savedOutput) ? savedOutput : "internal"
     let midiOutputChannel
     if (device == "internal") {
       midiOutputChannel = SampleOutput.getInstance()
@@ -62,6 +65,19 @@ class Layout extends React.Component {
   }
 
   loadDefaultSettings() {
+    const savedOutput = readConfig("defaults:midiOutput")
+    if (this.state.outputDeviceType === "midi" && savedOutput &&
+        Number.isInteger(savedOutput.channel) && savedOutput.channel >= 0 && savedOutput.channel <= 15 &&
+        Number.isInteger(savedOutput.program) && savedOutput.program >= 0 && savedOutput.program <= 127) {
+      const outputs = [...this.state.midi.outputs.values()]
+      const midiOutputIdx = outputs.findIndex(output => output.id === savedOutput.id)
+      if (midiOutputIdx >= 0) {
+        const midiOutputChannel = new MidiChannel(outputs[midiOutputIdx], savedOutput.channel)
+        midiOutputChannel.setInstrument(savedOutput.program)
+        this.setState({midiOutputChannel, midiOutputIdx})
+      }
+    }
+
     const defaultMidiInput = readConfig("defaults:midiIn")
     if (defaultMidiInput) {
       const inputs = this.midiInputs()
@@ -77,7 +93,16 @@ class Layout extends React.Component {
     }
   }
 
+  unlockInternalAudio = event => {
+    if (event.isTrusted && this.state.outputDeviceType === "internal" &&
+        /^\/(staff2?|ear-training|play-along|song|new-song)(\/|$)/.test(window.location.pathname)) {
+      this.state.midiOutputChannel?.ready().catch(() => {})
+    }
+  }
+
   componentDidMount() {
+    window.addEventListener("pointerup", this.unlockInternalAudio, true)
+    window.addEventListener("keydown", this.unlockInternalAudio, true)
     dispatch(this, {
       "lightboxClosed": e => this.setState({currentLightbox: null}),
       "closeLightbox": e => this.refs.currentLightbox.close(),
@@ -95,6 +120,8 @@ class Layout extends React.Component {
   }
 
   componentWillUnmount() {
+    window.removeEventListener("pointerup", this.unlockInternalAudio, true)
+    window.removeEventListener("keydown", this.unlockInternalAudio, true)
     if (this.state.midiInput) {
       console.log(`Unbinding: ${this.state.midiInput.name}`)
       this.state.midiInput.onmidimessage = undefined
@@ -126,7 +153,9 @@ class Layout extends React.Component {
       </div>
 
       <Routes>
-        <Route path="/" element={<SightReadingPage {...pageProps} />} />
+        <Route path="/" element={<HomePage outputType={this.state.outputDeviceType} output={this.state.midiOutputChannel}
+          onChangeOutput={() => this.setState({currentLightbox: this.renderMidiLightbox()})} />} />
+        <Route path="/staff" element={<SightReadingPage {...pageProps} />} />
         <Route path="/staff2" element={<SightReadingPage useStaffTwo={true} {...pageProps} />} />
         <Route path="/login" element={<LoginPage/>} />
         <Route path="/register" element={<RegisterPage/>} />
@@ -270,7 +299,7 @@ class Layout extends React.Component {
   }
 
   renderMidiLightbox() {
-    return <DevicePickerLightbox
+    return <DevicePickerLightbox ariaLabelledby="device-setup-heading"
       forwardMidi={this.state.forwardMidi}
       selectedInputIdx={this.state.midiInputIdx}
       selectedOutputChannel={this.state.midiOutputChannel}
@@ -296,7 +325,12 @@ class Layout extends React.Component {
 
         writeConfig("defaults:midiIn", input ? input.name : undefined)
         writeConfig("defaults:forwardMidi", config.forwardMidi ? "1" : undefined)
-        writeConfig("defaults:outputDeviceType", config.outputDeviceType || undefined)
+        writeConfig("defaults:outputDeviceType", config.outputDeviceType)
+        if (output instanceof MidiChannel) {
+          writeConfig("defaults:midiOutput", {
+            id: output.output.id, channel: output.channel, program: output.lastProgramNumber,
+          })
+        }
       }} />
   }
 }

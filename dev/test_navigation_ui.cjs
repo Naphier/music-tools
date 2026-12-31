@@ -282,7 +282,7 @@ async function main() {
       await scalesLink.click()
       await page.waitForFunction(() => window.pianoMeter.context.state === 'closed')
       if (signedIn) {
-        await page.goto(base + '/')
+        await page.goto(base + '/staff')
         const saved = page.waitForResponse(response => response.url().endsWith('/trainer-preferences.json'))
         await page.getByRole('button', {name: 'Hide keyboard'}).click()
         assert.equal((await saved).ok(), true)
@@ -291,10 +291,62 @@ async function main() {
       }
       await context.close()
     }
+    const welcome = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})
+    await welcome.addInitScript(() => {
+      localStorage.setItem('napland:theme', 'system')
+      window.homePianoNotes = 0
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function(...args) {
+        window.homePianoNotes += 1
+        return start.apply(this, args)
+      }
+    })
+    const welcomePage = await welcome.newPage()
+    welcomePage.on('pageerror', error => errors.push(error.message))
+    await welcomePage.goto(base + '/')
+    const home = welcomePage.getByRole('main')
+    await home.getByRole('heading', {name: 'Napland Music Tools'}).waitFor()
+    const browse = home.getByRole('navigation', {name: 'Browse tools'})
+    const sidebar = welcomePage.getByRole('navigation', {name: 'Music tools', exact: true})
+    for (const group of ['Training', 'Practice', 'Reference']) {
+      const sidebarLinks = sidebar.getByRole('region', {name: group}).getByRole('link')
+      const tileLinks = browse.getByRole('region', {name: group}).getByRole('link')
+      const destinations = links => links.evaluateAll(items => items.map(link => link.getAttribute('href')))
+      assert.deepEqual(await destinations(tileLinks), await destinations(sidebarLinks))
+    }
+    const signIn = home.getByRole('link', {name: 'Sign in', exact: true})
+    assert.equal(new URL(await signIn.getAttribute('href'), base).searchParams.get('return_to'), '/')
+    await home.getByText('Internal piano', {exact: true}).waitFor()
+    await home.getByRole('button', {name: 'Play test note'}).click()
+    await welcomePage.waitForFunction(() => window.homePianoNotes > 0)
+    await welcomePage.screenshot({path: path.join(out, 'home-desktop-light.png')})
+    await home.getByRole('link', {name: 'Start Staff training'}).click()
+    await welcomePage.waitForURL(base + '/staff')
+    await welcomePage.getByRole('heading', {name: 'Sight Reading'}).waitFor()
+    await welcomePage.goto(base + '/staff2')
+    await welcomePage.getByRole('region', {name: 'Practice session'}).waitFor()
+    await welcome.addCookies([{name: 'guitarTab', value: 'off', url: base}, {name: 'signedIn', value: '1', url: base}])
+    await welcomePage.setViewportSize({width: 390, height: 844})
+    await welcomePage.emulateMedia({colorScheme: 'dark'})
+    await welcomePage.goto(base + '/')
+    await home.getByRole('link', {name: 'View stats'}).waitFor()
+    assert.equal(await browse.getByRole('link', {name: 'Guitar Tab'}).count(), 0)
+    assert.equal(await signIn.count(), 0)
+    await welcomePage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
+    await welcomePage.screenshot({path: path.join(out, 'home-mobile-dark.png')})
+    await home.getByRole('button', {name: 'Change output'}).click()
+    const setup = welcomePage.getByRole('dialog', {name: 'Device Setup'})
+    await setup.getByRole('combobox').selectOption('none')
+    await setup.getByRole('button', {name: 'Save selections'}).click()
+    await welcomePage.reload()
+    await home.getByText('Off', {exact: true}).waitFor()
+    assert.ok(await home.getByRole('button', {name: 'Play test note'}).isDisabled())
+    await welcome.close()
+
     const studio = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})
     const studioPage = await studio.newPage()
     studioPage.on('pageerror', error => errors.push(error.message))
-    await studioPage.goto(base + '/')
+    await studioPage.goto(base + '/staff')
     await studioPage.getByRole('heading', {name: 'Sight Reading'}).waitFor()
     const session = studioPage.getByRole('region', {name: 'Practice session'})
     assert.equal(await studioPage.locator('html').getAttribute('data-theme'), 'dark')

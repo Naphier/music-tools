@@ -53,14 +53,13 @@ Reference modules: `drum_patterns.js`, `drum_audio.js`, and
 ## 3. Register the route and navigation
 
 1. Import the page and add a route in `static/js/st/components/app.jsx`.
-2. Add a link in `Header.getPageLinks()` in `components/header.jsx`; this feeds
-   both desktop navigation and the mobile menu.
+2. Add a link in `static/js/st/tool_navigation.js`. The home page and the sidebar
+   use this list on desktop and mobile.
 3. Check direct navigation, refresh, the active link, and leaving the page while
    it is running. The Lapis `/(*)` fallback already serves client routes, as does
    `dev/serve.mjs`; a standalone frontend route needs no new backend endpoint.
 
-Do not change the root trainer's route or global MIDI behavior to add an unrelated
-tool. Reuse the layout's MIDI props when the new tool actually needs MIDI.
+Keep the home page at `/` and Staff at `/staff` when adding an unrelated tool. Reuse the layout's MIDI props when the new tool actually needs MIDI.
 
 ## 4. Handle saved settings and backend dependencies
 
