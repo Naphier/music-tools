@@ -15,18 +15,42 @@ export class SampleOutput extends BaseOutputChannel {
 
   constructor(instrumentName="acoustic_grand_piano") {
     super()
-    this.loading = true
-    this.currentlyPlaying = {}
+    this.instrumentName = instrumentName
+    this.currentlyPlaying = new Map()
+    this.pendingNotes = new Map()
+  }
 
-    this.promise = Soundfont.instrument(
-      new AudioContext(),
-      `/static/soundfonts/MusyngKite/${instrumentName}-mp3.js`
-    )
-      
-    this.promise.then((instrument) => {
-      this.loading = false
-      this.instrument = instrument
-    })
+  ready() {
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext
+      const context = SampleOutput.context ||= new Audio()
+      const resumed = context.state === "running" ? Promise.resolve() : context.resume()
+      if (!this.promise) {
+        this.promise = Soundfont.instrument(context, `/static/soundfonts/MusyngKite/${this.instrumentName}-mp3.js`)
+          .then(instrument => { this.instrument = instrument })
+          .catch(error => {
+            this.promise = undefined
+            throw error
+          })
+      }
+      return Promise.all([resumed, this.promise])
+    } catch (error) {
+      return Promise.reject(error)
+    }
+  }
+
+  async testNote() {
+    await this.ready()
+    super.testNote()
+  }
+
+  async playNoteList(list, delay) {
+    try {
+      await this.ready()
+    } catch {
+      return
+    }
+    return super.playNoteList(list, delay)
   }
 
   sendMessage(message) {
@@ -41,24 +65,33 @@ export class SampleOutput extends BaseOutputChannel {
   }
 
   noteOn(pitch, velocity) {
-    if (!this.instrument) {
+    this.noteOff(pitch)
+    if (!velocity) return
+
+    const play = () => {
+      const node = this.instrument.play(noteName(pitch - 12), 0, {gain: velocity / 127})
+      if (node) this.currentlyPlaying.set(pitch, node)
+    }
+    if (this.instrument && SampleOutput.context?.state === "running") {
+      play()
       return
     }
 
-    let note = noteName(pitch - 12)
-    this.noteOff(pitch)
-
-    if (velocity == 0) { return }
-
-    this.currentlyPlaying[pitch] = this.instrument.play(note, 0, {
-      gain: velocity / 127
+    // A key released while the soundfont is loading must never sound late.
+    const pending = {}
+    this.pendingNotes.set(pitch, pending)
+    this.ready().then(() => {
+      if (this.pendingNotes.get(pitch) === pending) play()
+    }).catch(() => {}).finally(() => {
+      if (this.pendingNotes.get(pitch) === pending) this.pendingNotes.delete(pitch)
     })
   }
 
   noteOff(pitch) {
-    let node = this.currentlyPlaying[pitch]
+    this.pendingNotes.delete(pitch)
+    const node = this.currentlyPlaying.get(pitch)
     if (node) {
-      delete this.currentlyPlaying[pitch]
+      this.currentlyPlaying.delete(pitch)
       node.stop()
     }
   }
