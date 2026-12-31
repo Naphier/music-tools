@@ -16,8 +16,17 @@ export class SampleOutput extends BaseOutputChannel {
   constructor(instrumentName="acoustic_grand_piano") {
     super()
     this.instrumentName = instrumentName
+    this.volume = 1
     this.currentlyPlaying = new Map()
     this.pendingNotes = new Map()
+  }
+
+  setVolume(volume) {
+    this.volume = volume
+    if (this.volumeGain) {
+      const {currentTime} = this.volumeGain.context
+      this.volumeGain.gain.setTargetAtTime(volume, currentTime, 0.01)
+    }
   }
 
   ready() {
@@ -26,7 +35,14 @@ export class SampleOutput extends BaseOutputChannel {
       const context = SampleOutput.context ||= new Audio()
       const resumed = context.state === "running" ? Promise.resolve() : context.resume()
       if (!this.promise) {
-        this.promise = Soundfont.instrument(context, `/static/soundfonts/MusyngKite/${this.instrumentName}-mp3.js`)
+        if (!this.volumeGain) {
+          this.volumeGain = context.createGain()
+          this.volumeGain.gain.value = this.volume
+          this.volumeGain.connect(context.destination)
+        }
+        this.promise = Soundfont.instrument(context, `/static/soundfonts/MusyngKite/${this.instrumentName}-mp3.js`, {
+          destination: this.volumeGain,
+        })
           .then(instrument => { this.instrument = instrument })
           .catch(error => {
             this.promise = undefined

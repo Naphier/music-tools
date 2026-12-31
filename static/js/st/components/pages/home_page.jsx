@@ -7,11 +7,12 @@ import {setTitle} from "st/globals"
 import {availableToolGroups} from "st/tool_navigation"
 import {AuthLink} from "st/components/auth_navigation"
 import Lightbox from "st/components/lightbox"
+import PianoVolume from "st/components/piano_volume"
 import {ActionIcon, IconChordLab} from "st/components/control_icons"
 
 import styles from "./home_page.module.css"
 
-export default function HomePage({outputType, output, onChangeOutput}) {
+export default function HomePage({outputType, output, onChangeOutput, pianoVolume, onPianoVolumeChange}) {
   const [testing, setTesting] = React.useState(false)
   const [error, setError] = React.useState("")
   const [showStatsPrompt, setShowStatsPrompt] = React.useState(false)
@@ -69,6 +70,7 @@ export default function HomePage({outputType, output, onChangeOutput}) {
             <ActionIcon name="plug" size={16} /> Change output
           </button>
         </div>
+        {outputType === "internal" && <PianoVolume value={pianoVolume} onChange={onPianoVolumeChange} />}
         {error && <p role="alert">{error}</p>}
       </section>
     </section>
