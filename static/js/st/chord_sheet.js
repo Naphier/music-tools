@@ -139,6 +139,28 @@ export function exportChordSheet(source, shift = 0, flats = false) {
   }).join("\n")
 }
 
+export function exportDriveChordSheet({title, source, shift, flats}) {
+  const written = exportChordSheet(source, shift, flats)
+  const heading = title.replace(/[\r\n]+/g, " ").trim()
+  validateSheet({title: heading, source: written})
+  return `{title: ${heading}}\n${written}`
+}
+
+export function importDriveChordSheet(text, {name, mimeType}) {
+  if (mimeType === "application/json" || (!mimeType && /\.json$/i.test(name))) {
+    const [sheet, extra] = importSongbook(text, [], () => crypto.randomUUID())
+    if (!sheet || extra) throw new Error("Choose a valid Drive chord sheet.")
+    return sheet
+  }
+
+  const normalized = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n")
+  const heading = normalized.match(/^\{title: ([^\n]*)\}\n/)
+  if (!heading) return importChordSheet(normalized, name)
+  const source = normalized.slice(heading[0].length)
+  if (source.includes("\0") || heading[1].includes("\0")) throw new Error("Choose a valid Drive chord sheet.")
+  return {...validateSheet({title: heading[1], source}), shift: 0, flats: false}
+}
+
 // Import bracketed text and common ChordPro metadata/section directives.
 export function importChordSheet(source, filename = "chord-sheet.txt") {
   source = source.replace(/^\uFEFF/, "").replace(/\r\n?|\n/g, "\n")
