@@ -36,7 +36,7 @@ const trainingTools = [
 export default class StatsPage extends React.Component {
   constructor(props) {
     super(props)
-    this.state = {tool: "staff"}
+    this.state = {tool: "staff", days: 15}
   }
 
   componentDidMount() {
@@ -62,7 +62,7 @@ export default class StatsPage extends React.Component {
     this.request?.abort()
     const request = new AbortController()
     this.request = request
-    this.setState({tool, stats: undefined, error_message: undefined})
+    this.setState({tool, stats: undefined, error_message: undefined, manualRecap: undefined, message: undefined})
 
     const offset = new Date().getTimezoneOffset()
     try {
@@ -118,21 +118,25 @@ export default class StatsPage extends React.Component {
   }
 
   async copyRecap(recap) {
+    const {tool, days} = this.state
     let message
+    let manualRecap
     try {
       await navigator.clipboard.writeText(recap)
-      message = "Practice recap copied."
+      message = "Practice summary copied."
     } catch {
-      message = "Could not copy automatically. Select and copy the recap below."
+      message = "Could not copy automatically. Select and copy the summary below."
+      manualRecap = recap
     }
 
-    if (this.mounted) {
-      this.setState(({notificationId = 0}) => ({message, notificationId: notificationId + 1}))
+    if (this.mounted && this.state.tool === tool && this.state.days === days) {
+      this.setState(({notificationId = 0}) => ({message, manualRecap, notificationId: notificationId + 1}))
     }
   }
 
   renderStats() {
-    let stops = this.dateStops()
+    const {days, manualRecap} = this.state
+    const stops = this.dateStops(days)
 
     let statsByDate = {}
     for (let stat of this.state.stats) {
@@ -186,7 +190,7 @@ export default class StatsPage extends React.Component {
     }
 
     const tool = trainingTools.find(item => item.id === this.state.tool)
-    const recap = practiceRecap(stops, hits, misses)
+    const recap = tool.label + "\n" + practiceRecap(stops, hits, misses)
 
     return <div>
       {this.state.summary && <section className={styles.summary} aria-label="All-time hit statistics">
@@ -195,17 +199,24 @@ export default class StatsPage extends React.Component {
         <p>Average hits per active day: <strong>{Number(this.state.summary.average_daily_hits).toLocaleString(undefined, {maximumFractionDigits: 1})}</strong></p>
         <p>Includes all recorded practice days, including days with only misses.</p>
       </section>}
-      <h2>{tool.label} daily stats</h2>
+      <div className={styles.daily_heading}>
+        <h2>{tool.label} daily stats</h2>
+        <div className={styles.daily_actions}>
+          <label htmlFor="stats-date-range">Date range</label>
+          <select id="stats-date-range" value={days}
+            onChange={event => this.setState({days: Number(event.target.value), manualRecap: undefined, message: undefined})}>
+            {[7, 15, 30].map(days => <option key={days} value={days}>Last {days} days</option>)}
+          </select>
+          <button type="button" onClick={() => this.copyRecap(recap)}>Copy summary</button>
+        </div>
+      </div>
       <div className={styles.chart}>
         <Line data={data} options={options} aria-label={`${tool.label} hits and misses per day`} />
       </div>
-      {recap && <details className={styles.share_stats}>
-        <summary>Share practice stats</summary>
-        <p>Copy a recap of the 15 days shown above to share wherever you like.</p>
-        <label htmlFor="practice-recap">Practice recap</label>
-        <textarea id="practice-recap" rows={4} readOnly value={tool.label + "\n" + recap} />
-        <button type="button" onClick={() => this.copyRecap(tool.label + "\n" + recap)}>Copy recap</button>
-      </details>}
+      {manualRecap === recap && <div className={styles.share_stats}>
+        <label htmlFor="practice-recap">Practice summary</label>
+        <textarea id="practice-recap" rows={4} readOnly value={recap} onFocus={event => event.target.select()} />
+      </div>}
       <Toast message={this.state.message} notificationId={this.state.notificationId}
         onDismiss={() => this.setState({message: undefined})} />
     </div>
