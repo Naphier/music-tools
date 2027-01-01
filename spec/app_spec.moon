@@ -230,7 +230,7 @@ describe "app", ->
       preferences = {
         version: 1, staff: "bass", generator: "random", key: "Gb"
         generatorSettings: { hands: 1 }
-        mode: "scroll", speed: 175, keyboardOpen: false, settingsOpen: true
+        mode: "scroll", speed: 30, keyboardOpen: false, settingsOpen: true
       }
       status, res = request_as user, "/trainer-preferences.json", {
         expect: "json", post: { preferences: to_json preferences, user_id: other.id }
@@ -241,6 +241,13 @@ describe "app", ->
       other\refresh!
       assert.same preferences, user.trainer_preferences
       assert.same {}, other.trainer_preferences
+      preferences.speed = 29
+      _, invalid = request_as user, "/trainer-preferences.json", {
+        expect: "json", post: { preferences: to_json preferences }
+      }
+      assert.same {"invalid speed"}, invalid.errors
+      user\refresh!
+      assert.same 30, user.trainer_preferences.speed
 
     it "rejects invalid preference documents", ->
       user = factory.Users!

@@ -1,4 +1,5 @@
 import TrainerPreferenceStore from "st/trainer_preference_store"
+import {MIN_SCROLL_SPEED, MAX_SCROLL_SPEED} from "st/trainer_preferences"
 import NoteList from "st/note_list"
 import ChordList from "st/chord_list"
 import NoteStats from "st/note_stats"
@@ -667,7 +668,8 @@ export default class SightReadingPage extends React.Component {
       </div>
       <label className={styles.speed}>
         Speed
-        <input type="range" min="50" max="300" disabled={mode === "scroll"} value={scrollSpeed}
+        <input type="range" aria-label="Scroll speed" min={MIN_SCROLL_SPEED} max={MAX_SCROLL_SPEED}
+          disabled={mode === "scroll"} value={scrollSpeed}
           onChange={event => this.setState({scrollSpeed: Number(event.target.value)})} />
         <output>{scrollSpeed}</output>
       </label>
