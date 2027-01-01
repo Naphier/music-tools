@@ -24,11 +24,7 @@ export function readTabDraft(data) {
   return isTabDraft(data, isDraftFret) ? data : blankTab()
 }
 
-export function exportTabProject({title, measures}) {
-  return JSON.stringify({format: "napland-guitar-tab", version: 1, title, measures})
-}
-
-export function importTabProject(text) {
+function importLegacyTab(text) {
   let project
   try {
     project = JSON.parse(text)
@@ -39,6 +35,37 @@ export function importTabProject(text) {
     throw new Error("Choose a valid Drive guitar tab.")
   }
   return {title: project.title, measures: project.measures}
+}
+
+export function importDriveTab(text, {name, mimeType}) {
+  if (mimeType === "application/json" || (!mimeType && /\.json$/i.test(name))) return importLegacyTab(text)
+
+  const invalid = () => new Error("Choose a valid Drive guitar tab.")
+  const blocks = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim().split(/\n[ \t]*\n/)
+  const title = blocks[0].includes("\n") ? "" : blocks.shift()
+  const measures = []
+  for (const block of blocks) {
+    const lines = block.split("\n")
+    if (lines.length !== TAB_LABELS.length) throw invalid()
+    const rows = lines.map((line, string) => {
+      const row = line.trimEnd()
+      if (!row.startsWith(TAB_LABELS[string] + "|") || !row.endsWith("|")) throw invalid()
+      return row.slice(2, -1).split("|").map(measure => {
+        if (measure.length !== TAB_STEPS * 3) throw invalid()
+        return measure.match(/.{3}/g).map(slot => {
+          if (slot === "---") return ""
+          if (!/^(?:[0-9]--|(?:1[0-9]|2[0-4])-)$/.test(slot)) throw invalid()
+          return slot.replace(/-+$/, "")
+        })
+      })
+    })
+    if (!rows.every(row => row.length === rows[0].length)) throw invalid()
+    if (measures.length + rows[0].length > TAB_LIMIT) throw invalid()
+    for (let i = 0; i < rows[0].length; i++) measures.push(rows.map(row => row[i]))
+  }
+  const tab = {title, measures}
+  if (!isTabDraft(tab, isTabFret)) throw invalid()
+  return tab
 }
 
 export function updateTabFret(draft, measure, string, step, fret) {

@@ -2,7 +2,7 @@ import * as React from "react"
 import {downloadFile} from "st/browser_download"
 import {setTitle} from "st/globals"
 import {
-  blankMeasure, blankTab, exportTab, exportTabProject, importTabProject, isTabFret, readTabDraft, updateTabFret,
+  blankMeasure, blankTab, exportTab, importDriveTab, isTabFret, readTabDraft, updateTabFret,
   TAB_LABELS, TAB_LIMIT, TAB_STEPS, TAB_STRINGS, TAB_TITLE_LIMIT,
 } from "st/guitar_tab"
 import {ActionIcon} from "st/components/control_icons"
@@ -57,8 +57,8 @@ export default function GuitarTabPage() {
     setDraft(blankTab())
   }
 
-  function openDriveTab(text) {
-    const tab = importTabProject(text)
+  function openDriveTab(text, file) {
+    const tab = importDriveTab(text, file)
     if (hasDraft && !window.confirm("Replace the current editor with this Drive tab? Drive saves will be kept.")) return false
     setDraft(tab)
     setMessage("Opened a guitar tab from Google Drive.")
@@ -105,7 +105,7 @@ export default function GuitarTabPage() {
           <ActionIcon name="download" />
         </button>
         <DriveLibrary kind="guitar-tab" title={title} canSave={valid && hasDraft}
-          serialize={() => exportTabProject(draft)} onOpen={openDriveTab} />
+          serialize={() => exportTab(draft)} onOpen={openDriveTab} />
       </div>
       <p className={styles.hint}>Standard tuning. Enter frets 0–24. Leave a slot blank for silence.</p>
       {!valid && <p role="alert">Frets must be between 0 and 24.</p>}
