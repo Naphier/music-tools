@@ -12,13 +12,33 @@ export const isTabFret = fret => isDraftFret(fret) && Number(fret) <= 24
 export const blankMeasure = () => TAB_STRINGS.map(() => Array(TAB_STEPS).fill(""))
 export const blankTab = () => ({title: "", measures: [blankMeasure()]})
 
-export function readTabDraft(data) {
+function isTabDraft(data, validateFret) {
   if (typeof data?.title !== "string" || data.title.length > TAB_TITLE_LIMIT ||
-    !Array.isArray(data.measures) || !data.measures.length || data.measures.length > TAB_LIMIT) return blankTab()
+    !Array.isArray(data.measures) || !data.measures.length || data.measures.length > TAB_LIMIT) return false
 
-  const valid = data.measures.every(measure => Array.isArray(measure) && measure.length === TAB_STRINGS.length &&
-    measure.every(string => Array.isArray(string) && string.length === TAB_STEPS && string.every(isDraftFret)))
-  return valid ? data : blankTab()
+  return data.measures.every(measure => Array.isArray(measure) && measure.length === TAB_STRINGS.length &&
+    measure.every(string => Array.isArray(string) && string.length === TAB_STEPS && string.every(validateFret)))
+}
+
+export function readTabDraft(data) {
+  return isTabDraft(data, isDraftFret) ? data : blankTab()
+}
+
+export function exportTabProject({title, measures}) {
+  return JSON.stringify({format: "napland-guitar-tab", version: 1, title, measures})
+}
+
+export function importTabProject(text) {
+  let project
+  try {
+    project = JSON.parse(text)
+  } catch {
+    throw new Error("Choose a valid Drive guitar tab.")
+  }
+  if (project?.format !== "napland-guitar-tab" || project.version !== 1 || !isTabDraft(project, isTabFret)) {
+    throw new Error("Choose a valid Drive guitar tab.")
+  }
+  return {title: project.title, measures: project.measures}
 }
 
 export function updateTabFret(draft, measure, string, step, fret) {
