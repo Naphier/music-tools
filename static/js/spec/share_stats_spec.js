@@ -5,14 +5,14 @@ describe("practice recap", () => {
 
   it("totals the displayed period and rounds accuracy across all attempts", () => {
     expect(practiceRecap(dates, [2, 0, "7"], [1, 0, 3])).toEqual([
-      "My Napland Music Tools practice recap",
+      "My Napland Music Tools practice summary",
       "2026-11-05 to 2026-11-07",
       "9 hits · 4 misses · 69% accuracy",
     ].join("\n"))
   })
 
-  it("shares misses-only practice but hides the recap for an empty period", () => {
+  it("shares misses-only practice and explains an empty period", () => {
     expect(practiceRecap(dates, [0, 0, 0], [0, 1, 0])).toContain("0% accuracy")
-    expect(practiceRecap(dates, [0, 0, 0], [0, 0, 0])).toBe("")
+    expect(practiceRecap(dates, [0, 0, 0], [0, 0, 0])).toContain("No scored practice in this range.")
   })
 })

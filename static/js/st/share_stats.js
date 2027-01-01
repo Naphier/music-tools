@@ -3,12 +3,10 @@ export function practiceRecap(dates, hits, misses) {
   const totalMisses = misses.reduce((total, count) => total + Number(count), 0)
   const attempts = totalHits + totalMisses
 
-  if (!attempts) return ""
-
-  const accuracy = Math.round(100 * totalHits / attempts)
   return [
-    "My Napland Music Tools practice recap",
+    "My Napland Music Tools practice summary",
     `${dates[0]} to ${dates.at(-1)}`,
-    `${totalHits} hits · ${totalMisses} misses · ${accuracy}% accuracy`,
+    attempts ? `${totalHits} hits · ${totalMisses} misses · ${Math.round(100 * totalHits / attempts)}% accuracy`
+      : "No scored practice in this range.",
   ].join("\n")
 }

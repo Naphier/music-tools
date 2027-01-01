@@ -1228,7 +1228,8 @@ async function main() {
     await page.goto(base + '/stats')
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
-    const training = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'dark'})
+    const training = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'dark',
+      timezoneId: 'UTC', permissions: ['clipboard-read', 'clipboard-write']})
     await training.addCookies([{name: 'signedIn', value: '1', url: base}])
     const practice = {
       staff: {hits: 8, misses: 2, activity: 0},
@@ -1245,11 +1246,20 @@ async function main() {
       for (const key of ['hits', 'misses', 'activity']) entry[key] += Number(data.get(key))
       await route.fulfill({json: {success: true}})
     })
+    const statsDate = (daysAgo = 0) => {
+      const date = new Date()
+      date.setUTCDate(date.getUTCDate() - daysAgo)
+      return date.toISOString().slice(0, 10)
+    }
     await training.route('**/stats.json?*', route => {
       const tool = new URL(route.request().url()).searchParams.get('tool')
+      const recent = [{date: statsDate(), ...practice[tool]}]
+      if (tool === 'ear') recent.push(
+        {date: statsDate(10), hits: 5, misses: 0},
+        {date: statsDate(22), hits: 12, misses: 3})
       return route.fulfill({json: {
         success: true,
-        stats: [{date: new Date().toISOString().slice(0, 10), ...practice[tool]}],
+        stats: recent,
         overview: Object.entries(practice).map(([tool, counts]) => ({tool, ...counts})),
         summary: {best_daily_hits: practice[tool].hits, average_daily_hits: practice[tool].hits},
       }})
@@ -1274,11 +1284,38 @@ async function main() {
     await trainingOverview.getByRole('button', {name: /Ear.*Interval playbacks: 4/}).click()
     await trainingPage.getByRole('heading', {name: 'Ear daily stats'}).waitFor()
     await trainingOverview.getByRole('button', {name: /Play Along.*Playback starts: 3/}).waitFor()
+    const dateRange = trainingPage.getByRole('combobox', {name: 'Date range'})
+    const copySummary = trainingPage.getByRole('button', {name: 'Copy summary'})
+    const copiedText = () => trainingPage.evaluate(() => navigator.clipboard.readText())
+    assert.equal(await dateRange.inputValue(), '15')
+    for (const [days, counts] of [
+      [15, '8 hits · 2 misses · 80% accuracy'],
+      [7, '3 hits · 2 misses · 60% accuracy'],
+      [30, '20 hits · 5 misses · 80% accuracy'],
+    ]) {
+      await dateRange.selectOption(String(days))
+      await copySummary.press('Enter')
+      await trainingPage.getByRole('status').getByText('Practice summary copied.').waitFor()
+      assert.equal(await copiedText(), `Ear\nMy Napland Music Tools practice summary\n${statsDate(days - 1)} to ${statsDate()}\n${counts}`)
+    }
+    await trainingPage.getByRole('button', {name: 'Dismiss notification'}).click()
     await trainingPage.screenshot({path: path.join(out, 'training-stats-desktop.png')})
     await trainingPage.setViewportSize({width: 390, height: 844})
     await trainingPage.getByRole('button', {name: 'Close navigation', exact: true}).first().click()
     await trainingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
     await trainingPage.screenshot({path: path.join(out, 'training-stats-mobile.png')})
+    await trainingOverview.getByRole('button', {name: /Play Along.*Playback starts/}).click()
+    await trainingPage.getByRole('heading', {name: 'Play Along daily stats'}).waitFor()
+    assert.equal(await dateRange.inputValue(), '30')
+    await trainingPage.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard blocked'))
+    })
+    await copySummary.click()
+    const manualSummary = trainingPage.getByRole('textbox', {name: 'Practice summary'})
+    await manualSummary.waitFor()
+    assert.match(await manualSummary.inputValue(), /^Play Along\n[\s\S]*14 hits · 2 misses · 88% accuracy$/)
+    await dateRange.selectOption('7')
+    assert.equal(await manualSummary.count(), 0)
     await training.close()
 
     const googleLogin = await browser.newContext()
