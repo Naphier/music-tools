@@ -6,7 +6,8 @@ See the [site guide](https://music-tools.naplandgames.com/about) for help using 
 
 Signed-in accounts store trainer preferences in PostgreSQL; guests store them in
 localStorage. Configure panel choices, Wait/Scroll mode, speed, keyboard visibility,
-and the panel's open state are restored. Account preferences load with the session
+and the panel's open state are restored. Scroll speed can be set from 30 to 300
+in Wait mode before starting Scroll. Account preferences load with the session
 and save automatically, with a separate per-account device cache. The page reports
 failed account saves and retries when another setting changes or connectivity returns.
 Account settings use last-write-wins behavior across devices.

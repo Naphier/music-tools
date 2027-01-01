@@ -26,7 +26,7 @@ class TrainerPreferencesFlow extends Flow
       out[field] = value
 
     assert_error preferences.mode == "wait" or preferences.mode == "scroll", "invalid mode"
-    assert_error type(preferences.speed) == "number" and preferences.speed >= 50 and preferences.speed <= 300, "invalid speed"
+    assert_error type(preferences.speed) == "number" and preferences.speed >= 30 and preferences.speed <= 300, "invalid speed"
     assert_error type(preferences.generatorSettings) == "table", "invalid generator settings"
     out.mode = preferences.mode
     out.speed = preferences.speed

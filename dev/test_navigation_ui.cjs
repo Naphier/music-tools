@@ -330,14 +330,33 @@ async function main() {
       assert.doesNotMatch(await c.getAttribute('class'), /keyboard_active/)
       await scalesLink.click()
       await page.waitForFunction(() => window.pianoMeter.context.state === 'closed')
+      await page.goto(base + '/staff')
       if (signedIn) {
-        await page.goto(base + '/staff')
         const saved = page.waitForResponse(response => response.url().endsWith('/trainer-preferences.json'))
         await page.getByRole('button', {name: 'Hide keyboard'}).click()
         assert.equal((await saved).ok(), true)
         await page.waitForFunction(() => localStorage.getItem('sightreading.trainer.pending.v1.user.1') === 'false')
         assert.equal(await page.getByText(/Saving settings|Settings saved to account/).count(), 0)
       }
+      const scrollSpeed = page.getByRole('slider', {name: 'Scroll speed'})
+      await scrollSpeed.waitFor()
+      assert.equal(await scrollSpeed.inputValue(), '100')
+      await scrollSpeed.press('Home')
+      assert.equal(await scrollSpeed.inputValue(), '30')
+      const slowSpeedSave = signedIn && page.waitForResponse(response => {
+        if (!response.url().endsWith('/trainer-preferences.json')) return false
+        const payload = new URLSearchParams(response.request().postData()).get('preferences')
+        const saved = JSON.parse(payload)
+        return saved?.speed === 30 && saved.mode === 'scroll'
+      })
+      const scrollMode = page.getByRole('button', {name: 'Scroll', exact: true})
+      await scrollMode.click()
+      if (slowSpeedSave) assert.equal((await slowSpeedSave).ok(), true)
+      assert.ok(await scrollSpeed.isDisabled())
+      await page.reload()
+      assert.equal(await scrollMode.getAttribute('aria-pressed'), 'true')
+      assert.equal(await scrollSpeed.inputValue(), '30')
+      await page.screenshot({path: path.join(out, `staff-slow-scroll-${name}.png`)})
       await context.close()
     }
     const welcome = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})
