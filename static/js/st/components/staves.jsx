@@ -7,7 +7,7 @@ import NoteList from "st/note_list"
 import {SongNoteList} from "st/song_note_list"
 import ChordList from "st/chord_list"
 
-import {parseNote, noteStaffOffset, MIDDLE_C_PITCH} from "st/music"
+import {parseNote, noteName, noteStaffOffset, MIDDLE_C_PITCH} from "st/music"
 
 import StaffNotes from "st/components/staff_notes"
 import StaffSongNotes from "st/components/staff_song_notes"
@@ -34,6 +34,7 @@ export class Staff extends React.PureComponent {
     heldNotes: types.object.isRequired,
     inGrand: types.bool,
     scale: types.number,
+    fixedNoteRange: types.arrayOf(types.string),
   }
 
   // skips react for performance
@@ -45,6 +46,12 @@ export class Staff extends React.PureComponent {
 
   // find the min/max note range in rows
   notesRowRange() {
+    if (this.props.fixedNoteRange) {
+      const [lowest, highest] = this.props.fixedNoteRange.map(noteStaffOffset)
+      // A key signature can spell an endpoint on the neighboring staff row.
+      return [lowest - 1, highest + 1]
+    }
+
     let min, max
 
     const {notes, keySignature, filterPitch} = this.props
@@ -227,16 +234,19 @@ export class GrandStaff extends React.PureComponent {
   }
 
   render() {
+    const range = this.props.fixedNoteRange
     return <div className={styles.grand_staff}>
       <GStaff
         ref={this.gstaff}
         filterPitch={this.filterGStaff}
-        {...this.props} />
+        {...this.props}
+        fixedNoteRange={range && [noteName(MIDDLE_C_PITCH), range[1]]} />
       <FStaff
         ref={this.fstaff}
         filterPitch={this.filterFStaff}
         showAnnotations={false}
-        {...this.props} />
+        {...this.props}
+        fixedNoteRange={range && [range[0], noteName(MIDDLE_C_PITCH - 1)]} />
     </div>;
   }
 }

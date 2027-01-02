@@ -151,6 +151,53 @@ async function main() {
       await context.close()
     }
 
+    for (const [device, viewport] of [
+      ['desktop', {width: 1280, height: 900}],
+      ['mobile', {width: 390, height: 844}],
+    ]) {
+      const context = await browser.newContext({viewport})
+      const page = await context.newPage()
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(base + '/')
+      const session = page.getByRole('region', {name: 'Practice session'})
+      const staffBox = session.locator('[class*="sight_reading_page_staff_wrapper"]')
+      const keyboard = session.locator('.keyboard')
+      for (const [staff, pitches] of [
+        ['treble', [67, 57, 84]],
+        ['bass', [48, 36, 64]],
+        ['grand', [60, 36, 84]],
+      ]) {
+        let baseline
+        for (const pitch of pitches) {
+          await page.evaluate(({staff, pitch}) => {
+            localStorage.setItem('sightreading.trainer.v1', JSON.stringify({
+              version: 1, staff, generator: 'random', key: 'C', generatorSettings: {notes: 1, noteRange: [pitch, pitch]},
+            }))
+          }, {staff, pitch})
+          await page.goto(base + '/staff')
+          await staffBox.locator(`[data-midi-note="${pitch}"]`).first().waitFor()
+          const bounds = await staffBox.boundingBox()
+          const geometry = [bounds.height, (await keyboard.boundingBox()).y - bounds.y]
+          baseline ||= geometry
+          assert.deepEqual(geometry, baseline, `${staff} ${device} keeps the score and keyboard stable at MIDI pitch ${pitch}`)
+          assert.ok(await staffBox.evaluate(element => {
+            const {top, bottom} = element.getBoundingClientRect()
+            const glyphs = element.querySelectorAll('[data-midi-note] img, [class*="ledger_line"]')
+            return glyphs.length > 0 && [...glyphs].every(glyph => {
+              const bounds = glyph.getBoundingClientRect()
+              return bounds.top >= top && bounds.bottom <= bottom
+            })
+          }), `${staff} ${device} keeps the full noteheads and ledger lines visible at MIDI pitch ${pitch}`)
+          if (staff === 'grand' && pitch !== pitches[0]) {
+            await page.screenshot({path: path.join(out, `fixed-staff-ledgers-${device}-${pitch}.png`)})
+          }
+          await session.getByRole('button', {name: 'Scroll', exact: true}).click()
+          assert.equal((await staffBox.boundingBox()).height, baseline[0])
+        }
+      }
+      await context.close()
+    }
+
     for (const [name, viewport, theme, signedIn] of [
       ['desktop-dark', {width: 1280, height: 900}, 'dark', true],
       ['desktop-light', {width: 1280, height: 900}, 'light', false],
