@@ -21,6 +21,7 @@ export default class Keyboard extends React.PureComponent {
     className: types.string,
     ariaLabel: types.string,
     keyButtons: types.bool,
+    inputDisabled: types.bool,
     announceRange: types.bool,
     typingRoot: types.string,
   }
@@ -44,7 +45,7 @@ export default class Keyboard extends React.PureComponent {
 
   componentDidMount() {
     this.downListener = event => {
-      if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.repeat ||
+      if (this.props.inputDisabled || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.repeat ||
         event.target.closest?.("input, button, textarea, select, [contenteditable], dialog") ||
         document.querySelector("dialog[open]")) return
 
@@ -121,7 +122,7 @@ export default class Keyboard extends React.PureComponent {
   }
 
   onPointerDown = event => {
-    if (event.button !== 0) return
+    if (this.props.inputDisabled || event.button !== 0) return
     event.preventDefault()
     const key = event.currentTarget
     key.setPointerCapture(event.pointerId)
@@ -165,6 +166,7 @@ export default class Keyboard extends React.PureComponent {
       const label = labelForPitch(pitch)
       keys.push(<Key key={pitch}
         type={this.props.keyButtons ? "button" : undefined}
+        disabled={this.props.keyButtons ? this.props.inputDisabled : undefined}
         aria-label={this.props.keyButtons ? label : undefined}
         onClick={this.props.keyButtons ? event => {
           // Pointer input already submits on press; native keyboard and assistive clicks have no click count.

@@ -4,13 +4,12 @@ import classNames from "classnames"
 import MersenneTwister from "mersennetwister"
 import NoSleep from "nosleep.js"
 
-import * as types from "prop-types"
 
-import {SongNoteList} from "st/song_note_list"
+import {SongNote, SongNoteList} from "st/song_note_list"
 import Slider from "st/components/slider"
 import Select from "st/components/select"
 
-import {noteName, parseNote} from "st/music"
+import {noteName, parseNote, MIDDLE_C_PITCH} from "st/music"
 import SongParser from "st/song_parser"
 import {isMobile} from "st/browser"
 
@@ -21,6 +20,13 @@ import {setTitle} from "st/globals"
 import pageContainerStyles from "../page_container.module.css"
 import parentStyles from "../pages/ear_training_page.module.css"
 import styles from "./melody_recognition_exercise.module.css"
+
+const INTERVALS = {
+  m2: ["Minor second", 1], M2: ["Major second", 2], m3: ["Minor third", 3], M3: ["Major third", 4],
+  P4: ["Perfect fourth", 5], T: ["Tritone", 6], P5: ["Perfect fifth", 7], m6: ["Minor sixth", 8],
+  M6: ["Major sixth", 9], m7: ["Minor seventh", 10], M7: ["Major seventh", 11], P8: ["Octave", 12],
+}
+const answerLabel = melody => `${INTERVALS[melody.interval][0]} ${melody.direction === "asc" ? "ascending" : "descending"}`
 
 export default class MelodyRecognitionExercise extends React.Component {
   static exerciseName = "Interval Melodies"
@@ -132,6 +138,7 @@ export default class MelodyRecognitionExercise extends React.Component {
         request.open("GET", `/static/music/interval_melodies/${name}.lml?${+new Date()}`)
         request.onerror = () => reject(request.statusText)
         request.onload = (e) => {
+          if (request.status !== 200) return reject(new Error(`Could not load melody: ${name}`))
           let songText = request.responseText
           let song
 
@@ -143,13 +150,17 @@ export default class MelodyRecognitionExercise extends React.Component {
           }
 
           // transpose to middle c
+          if (song.length < 2) return reject(new Error(`Incomplete melody: ${name}`))
           let root = parseNote(song[0].note)
-          song = song.transpose(60 - root)
+          song = song.transpose(MIDDLE_C_PITCH - root)
 
           resolve(song)
         }
 
         request.send()
+      }).catch(error => {
+        delete this.melodyCache[name]
+        throw error
       })
 
     }
@@ -171,36 +182,27 @@ export default class MelodyRecognitionExercise extends React.Component {
   }
 
   componentDidMount() {
-    let loadingCount = 0
-
     setTitle("Learn Intervals Ear Training Exercise")
+    this.loadMelodies()
+  }
 
-    this.setState({
-      loading: true
-    })
-
-    let melodySongs = {}
-    let enabled = {}
-
-    MelodyRecognitionExercise.melodies.forEach((m) => {
-      loadingCount += 1
-      MelodyRecognitionExercise.fetchMelody(m.song).then(song => {
-        loadingCount -= 1
-        melodySongs[m.song] = song
-        enabled[`${m.interval}-${m.direction}`] = true
-
-        if (loadingCount == 0) {
-          this.setState({
-            loading: false,
-            melodySongs,
-            enabledIntervals: enabled
-          })
-        }
-      }).catch(e => console.warn(e))
-    })
+  async loadMelodies() {
+    this.setState({loading: true, loadError: false})
+    const melodies = MelodyRecognitionExercise.melodies
+    try {
+      const songs = await Promise.all(melodies.map(m => MelodyRecognitionExercise.fetchMelody(m.song)))
+      if (!this.disposed) this.setState({
+        loading: false,
+        melodySongs: Object.fromEntries(melodies.map((m, i) => [m.song, songs[i]])),
+        enabledIntervals: Object.fromEntries(melodies.map(m => [`${m.interval}-${m.direction}`, true])),
+      })
+    } catch {
+      if (!this.disposed) this.setState({loading: false, loadError: true})
+    }
   }
 
   componentWillUnmount() {
+    this.disposed = true
     if (this.state.playingTimer) {
       this.state.playingTimer.stop()
     }
@@ -215,67 +217,74 @@ export default class MelodyRecognitionExercise extends React.Component {
     }
   }
 
-  nextMelody(fn) {
-    let intervals = MelodyRecognitionExercise.melodies.filter(m =>
+  enabledMelodies() {
+    return MelodyRecognitionExercise.melodies.filter(m =>
       this.state.enabledIntervals[`${m.interval}-${m.direction}`]
     )
+  }
+
+  nextMelody(fn) {
+    const intervals = this.enabledMelodies()
+    if (!intervals.length) return
 
     let interval = intervals[this.state.rand.int() % intervals.length]
 
     this.setState({
-      currentMelody: interval
+      currentMelody: interval,
+      heardInterval: false,
+      answer: null,
     }, fn)
   }
 
-  playCurrentRoot() {
-    let current = this.state.currentMelody
-
-    if (!current) {
-      return
+  async listen(newInterval) {
+    if (this.state.playing || this.state.autoplayTimer || this.state.preparing) return
+    this.setState({preparing: true, playbackError: false})
+    try {
+      await this.props.midiOutput.ready?.()
+      if (this.disposed) return
+      const play = () => {
+        const timer = this.playCurrentInterval("default")
+        this.setState({preparing: false})
+        timer.getPromise().then(reason => {
+          if (!this.disposed && reason !== "stop") this.setState({heardInterval: true})
+        })
+      }
+      if (newInterval) this.nextMelody(play)
+      else play()
+    } catch {
+      if (!this.disposed) this.setState({preparing: false, playbackError: true})
     }
-
-    let song = this.state.melodySongs[current.song]
-    let first = new SongNoteList()
-    let note = song[0].clone()
-    note.duration = 1
-    first.push(note)
-    return this.playSong(first)
   }
 
-  playCurrentInterval() {
+  submitAnswer(melody) {
+    if (!this.state.heardInterval || this.state.answer || this.state.playing) return
+    this.props.recordAnswer?.(melody === this.state.currentMelody)
+    this.setState({answer: melody})
+  }
+
+  playCurrentRoot() {
+    const notes = new SongNoteList()
+    notes.push(new SongNote(noteName(MIDDLE_C_PITCH), 0, 1))
+    this.playSong(notes)
+  }
+
+  playCurrentInterval(order = this.state.autoplayIntervalOrder) {
     let current = this.state.currentMelody
 
     if (!current) {
       return
     }
 
-    let song = this.state.melodySongs[current.song]
-    let first = new SongNoteList()
+    const steps = INTERVALS[current.interval][1] * (current.direction === "asc" ? 1 : -1)
+    const notes = new SongNoteList()
+    notes.push(
+      new SongNote(noteName(MIDDLE_C_PITCH), order === "reverse" ? 1 : 0, 1),
+      new SongNote(noteName(MIDDLE_C_PITCH + steps), order === "default" ? 1 : 0, 1)
+    )
 
-    let note1 = song[0].clone()
-    let note2 = song[1].clone()
-
-    note1.duration = 1
-    note2.duration = 1
-
-
-    if (this.state.autoplayIntervalOrder == "reverse") {
-      note1.start = 1
-      note2.start = 0
-    } else if (this.state.autoplayIntervalOrder == "harmonic") {
-      note1.start = 0
-      note2.start = 0
-    } else {
-      note1.start = 0
-      note2.start = 1
-    }
-
-    first.push(note1)
-    first.push(note2)
-
-    const timer = this.playSong(first)
+    const timer = this.playSong(notes)
     timer.getPromise().then(reason => {
-      if (reason !== "stop") this.props.recordListening()
+      if (reason !== "stop") this.props.recordListening?.()
     })
     return timer
   }
@@ -303,7 +312,7 @@ export default class MelodyRecognitionExercise extends React.Component {
     })
 
     timer.getPromise().then(() => {
-      this.setState({
+      if (!this.disposed) this.setState({
         playing: false,
         playingTimer: null,
       })
@@ -358,7 +367,7 @@ export default class MelodyRecognitionExercise extends React.Component {
       })
 
       timer.getPromise().then((reason) => {
-        if (reason == "stop") {
+        if (reason == "stop" || this.disposed) {
           return
         }
 
@@ -370,7 +379,7 @@ export default class MelodyRecognitionExercise extends React.Component {
           })
 
           timer.getPromise().then((reason) => {
-            if (reason == "stop") {
+            if (reason == "stop" || this.disposed) {
               return
             }
 
@@ -394,9 +403,16 @@ export default class MelodyRecognitionExercise extends React.Component {
         <div className={classNames(pageContainerStyles.page_container, styles.page_container)}>Loading</div>
       :
         <div className={classNames(pageContainerStyles.page_container, styles.page_container)}>
-          {this.renderSongPlayer()}
-          {this.renderIntervalSettings()}
-          {this.renderAutoplayer()}
+          {this.state.loadError ? <p role="alert">Could not load the interval exercises.{" "}
+            <button type="button" onClick={() => this.loadMelodies()}>Retry</button>
+          </p> : <>
+            {this.renderSongPlayer()}
+            <details className={styles.practice_options}>
+              <summary>Practice options</summary>
+              {this.renderIntervalSettings()}
+              {this.renderAutoplayer()}
+            </details>
+          </>}
         </div>
       }
     </div>
@@ -451,7 +467,7 @@ export default class MelodyRecognitionExercise extends React.Component {
       </fieldset>
 
       <p>
-        <button
+        <button disabled={!this.state.autoplayTimer && (!this.enabledMelodies().length || this.state.playing || this.state.preparing)}
           onClick={(e) => {
             e.preventDefault()
             if (this.state.autoplayTimer) {
@@ -479,6 +495,9 @@ export default class MelodyRecognitionExercise extends React.Component {
 
   renderSongPlayer() {
     let current = this.state.currentMelody
+    const {answer, heardInterval, preparing, playbackError} = this.state
+    const choices = this.enabledMelodies()
+    const disabled = !!(this.state.playing || this.state.autoplayTimer || preparing)
 
     let currentSongTools
     if (current) {
@@ -501,49 +520,41 @@ export default class MelodyRecognitionExercise extends React.Component {
       }
 
       currentSongTools = <div className={styles.current_song}>
-        <details>
-          <summary>Show Interval & Title</summary>
-          <div className={styles.song_title}>{title}</div>
-        </details>
-
         <div className={styles.song_controls}>
-          <button
-            disabled={disabled}
-            type="button"
-            onClick={e => {
-              this.playCurrentRoot()
-            }}>Play root</button>
-
-          <button
-            disabled={disabled}
-            type="button"
-            onClick={e => {
-              this.playCurrentInterval()
-            }}
-            >Play interval</button>
-
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={e => {
-              this.playCurrentSong()
-          }}>Play melody</button>
+          <button type="button" disabled={disabled} onClick={() => this.listen(false)}>Replay interval</button>
+          {answer && <>
+            <button type="button" disabled={disabled} onClick={() => this.playCurrentRoot()}>Play root</button>
+            <button type="button" disabled={disabled} onClick={() => this.playCurrentSong()}>Play reference melody</button>
+          </>}
           {stopSong}
         </div>
+        {answer && <details>
+          <summary>Show reference title</summary>
+          <div className={styles.song_title}>{title}</div>
+        </details>}
       </div>
     } else {
-      currentSongTools = <div className={styles.current_song}>
-        <p>Press <strong>Next melody</strong> to randomly pick a interval to practice</p>
-      </div>
+      currentSongTools = null
     }
 
-    let disabled = !!(this.state.playing || this.state.autoplayTimer)
-
     return <div className={styles.song_selector}>
+      <p>Listen to two notes, then choose the interval and its direction.</p>
+      <div className={styles.quiz_controls}>
+        <button type="button" disabled={disabled || !choices.length}
+          onClick={() => this.listen(true)}>New interval</button>
+        {currentSongTools}
+      </div>
+      {playbackError && <p role="alert">Could not play audio. Check your sound output and try again.</p>}
+      <p role="status">{answer ? answer === current ? "Correct!" : `The answer was ${answerLabel(current)}.`
+        : preparing || this.state.playing ? "Listening…" : heardInterval ? "Choose your answer." : ""}</p>
+      {choices.length ? <div role="group" aria-label="Interval answers" className={styles.answers}>
+        {choices.map(melody => <button key={melody.song} type="button" aria-pressed={answer === melody}
+          disabled={disabled || !heardInterval || !!answer}
+          onClick={() => this.submitAnswer(melody)}>{answerLabel(melody)}</button>)}
+      </div> : <p>Enable an interval in Practice options to start.</p>}
+      <details className={styles.practice_options}>
+      <summary>Playback settings</summary>
       <div className={styles.global_controls}>
-        <button
-          disabled={disabled}
-          onClick={(e) => { this.nextMelody() }}>Next melody</button>
 
         <label className={parentStyles.slider_group}>
           <span>BPM</span>
@@ -580,11 +591,14 @@ export default class MelodyRecognitionExercise extends React.Component {
             </button>
         </label>
       </div>
-      {currentSongTools}
+      </details>
     </div>
   }
 
   renderIntervalSettings() {
+    const setIntervals = enabledIntervals => this.setState({
+      enabledIntervals, currentMelody: null, heardInterval: false, answer: null,
+    })
     let inputs = MelodyRecognitionExercise.melodies.map((m) => {
       let key = `${m.interval}-${m.direction}`
 
@@ -592,17 +606,10 @@ export default class MelodyRecognitionExercise extends React.Component {
         <label>
           <input
             type="checkbox"
-            onChange={e => {
-              this.setState({
-                enabledIntervals: {
-                  ...this.state.enabledIntervals,
-                  [key]: e.target.checked,
-                }
-              })
-            }}
+            onChange={e => setIntervals({...this.state.enabledIntervals, [key]: e.target.checked})}
             checked={this.state.enabledIntervals[key] || false} />
           {" "}
-          <span className="label">{m.interval} {m.name} ({m.direction})</span>
+          <span className="label">{answerLabel(m)}</span>
         </label>
       </li>
     })
@@ -625,17 +632,17 @@ export default class MelodyRecognitionExercise extends React.Component {
     if (Object.keys(this.state.enabledIntervals || {}).length == 0) {
       toggleAllButton = <button
         type="button"
-        onClick={e => this.setState({ enabledIntervals: enabledFiltered(m => true)})}
+        onClick={e => setIntervals(enabledFiltered(() => true))}
         >All on</button>
     } else {
       toggleAllButton = <button
         type="button"
-        onClick={e => this.setState({ enabledIntervals: {} })}
+        onClick={e => setIntervals({})}
         >All off</button>
     }
 
     return <section className={styles.interval_settings}>
-      <fieldset className={styles.enabled_intervals}>
+      <fieldset className={styles.enabled_intervals} disabled={!!(this.state.playing || this.state.preparing || this.state.autoplayTimer)}>
         <legend>Intervals</legend>
 
         <ul>
@@ -648,18 +655,14 @@ export default class MelodyRecognitionExercise extends React.Component {
           <button
             type="button"
             onClick={e =>
-              this.setState({
-                enabledIntervals: enabledFiltered(m => m.direction == "asc")
-              })
+              setIntervals(enabledFiltered(m => m.direction === "asc"))
             }
             >All Ascending</button>
           {" "}
           <button
             type="button"
             onClick={e =>
-              this.setState({
-                enabledIntervals: enabledFiltered(m => m.direction == "desc")
-              })
+              setIntervals(enabledFiltered(m => m.direction === "desc"))
             }
             >All Descending</button>
         </div>

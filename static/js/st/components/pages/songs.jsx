@@ -150,7 +150,7 @@ export default class SongsPage extends React.Component {
   renderBeginnerSongs() {
     return <section className={ui.panel}>
       <h2>Beginner songs</h2>
-      <p>Melody and simple chords.</p>
+      <p>Choose a song, then press Play to hear it and follow the notes with the on-screen piano or a MIDI keyboard.</p>
       <ul className={styles.song_cell_list}>{BEGINNER_SONGS.map(song =>
         <li className={styles.song_cell} key={song.id}>
           <div className={styles.song_title}><Link to={song.url}>{song.title}</Link></div>
