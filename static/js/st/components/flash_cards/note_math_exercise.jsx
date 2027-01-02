@@ -262,7 +262,6 @@ export default class NoteMathExercise extends React.PureComponent {
       keyButtons
       lower="C5"
       upper="B6"
-      standardOctaves
       onKeyDown={this.pressKeyboardNote} />
   }
 
