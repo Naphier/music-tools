@@ -28,6 +28,7 @@ import {MAX_PIANO_VOLUME} from "st/components/piano_volume"
 
 import {dispatch, trigger} from "st/events"
 import {readConfig, writeConfig} from "st/config"
+import {DEFAULT_MIDDLE_C_OCTAVE, MIDDLE_C_OPTIONS, MiddleCOctaveContext} from "st/keyboard_labels"
 import {postAuth, completeAuth} from "st/auth"
 import Toast from "st/components/toast"
 import PracticeTimer from "st/components/practice_timer"
@@ -44,6 +45,7 @@ class Layout extends React.Component {
     const savedOutput = readConfig("defaults:outputDeviceType")
     const device = ["internal", "none", "midi"].includes(savedOutput) ? savedOutput : "internal"
     const savedVolume = readConfig("defaults:pianoVolume")
+    const savedMiddleC = readConfig("defaults:middleCOctave")
     const pianoVolume = Number.isInteger(savedVolume) && savedVolume >= 0 && savedVolume <= MAX_PIANO_VOLUME
       ? savedVolume : 100
     this.pianoOutput = SampleOutput.getInstance()
@@ -54,6 +56,8 @@ class Layout extends React.Component {
       forwardMidi: readConfig("defaults:forwardMidi") == 1,
       midiOutputChannel: device === "internal" ? this.pianoOutput : null,
       pianoVolume,
+      middleCOctave: MIDDLE_C_OPTIONS.some(option => option.value === savedMiddleC)
+        ? savedMiddleC : DEFAULT_MIDDLE_C_OCTAVE,
     }
 
     if (navigator.requestMIDIAccess) {
@@ -140,7 +144,7 @@ class Layout extends React.Component {
   render() {
     let pageProps = this.pageProps()
 
-    return <div className="page_layout">
+    const content = <div className="page_layout">
       <div className="header_spacer">
         {this.renderHeader()}
       </div>
@@ -204,6 +208,7 @@ class Layout extends React.Component {
       <Toast message={this.state.authError} notificationId={this.state.authErrorId}
         onDismiss={() => this.setState({authError: null})} />
     </div>
+    return <MiddleCOctaveContext.Provider value={this.state.middleCOctave}>{content}</MiddleCOctaveContext.Provider>
   }
 
   renderCurrentLightbox() {
@@ -290,6 +295,12 @@ class Layout extends React.Component {
 
   openDeviceSetup = () => this.setState({currentLightbox: "deviceSetup"})
 
+  setMiddleCOctave = value => {
+    const middleCOctave = Number(value)
+    this.setState({middleCOctave})
+    writeConfig("defaults:middleCOctave", middleCOctave)
+  }
+
   setPianoVolume = pianoVolume => {
     this.pianoOutput.setVolume(pianoVolume / 100)
     this.setState({pianoVolume})
@@ -317,6 +328,8 @@ class Layout extends React.Component {
       selectedOutputChannel={this.state.midiOutputChannel}
       selectedOutputDeviceType={this.state.outputDeviceType}
       pianoVolume={this.state.pianoVolume}
+      middleCOctave={this.state.middleCOctave}
+      onMiddleCOctaveChange={this.setMiddleCOctave}
       onPianoVolumeChange={this.setPianoVolume}
       onOutputTypeChange={this.setOutputType}
       onMidiOutputChange={this.setMidiOutput}

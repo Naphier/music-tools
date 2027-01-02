@@ -1,11 +1,14 @@
 import * as React from "react"
 import {chordNote} from "st/chord_lab"
+import {MiddleCOctaveContext, keyboardOctaveOffset} from "st/keyboard_labels"
+import {OCTAVE_SIZE} from "st/music"
 import styles from "./piano_visual.module.css"
 
 export const PIANO_PITCHES = Array.from({length: 25}, (_, index) => 48 + index)
-const pitchName = pitch => `${chordNote(pitch)}${Math.floor(pitch / 12) - 1}`
 const accidental = pitch => [1, 3, 6, 8, 10].includes(pitch % 12)
 export default function PianoVisual({tones, labels = "notes", onToggle, selected = [], noteLabels, startOctave = 3, className}) {
+  const octaveOffset = keyboardOctaveOffset(React.useContext(MiddleCOctaveContext))
+  const pitchName = pitch => `${chordNote(pitch)}${Math.floor(pitch / OCTAVE_SIZE) + octaveOffset}`
   let whites = 0
   const pitches = PIANO_PITCHES.map(pitch => pitch + (startOctave - 3) * 12)
   return <div className={className ? `${styles.surface} ${className}` : styles.surface}>
