@@ -270,11 +270,12 @@ export class PlayAlongPage extends React.Component {
         this.stats.setTimerUrl(`/songs/${res.song.id}/stats.json`)
       } catch (e) {
         this.setState({
-          songError: "Failed to fetch song"
+          songError: "Failed to fetch song",
+          loading: false,
         })
       }
     }
-
+    request.onerror = () => this.setState({songError: "Failed to fetch song", loading: false})
     request.send()
   }
 
@@ -555,7 +556,7 @@ export class PlayAlongPage extends React.Component {
     let songError = null
 
     if (this.state.songError) {
-      songError = <div className={styles.song_error}>
+      songError = <div className={styles.song_error} role="alert">
         <div>
           <strong>There was an error loading the song: </strong>
           {this.state.songError}
@@ -565,15 +566,23 @@ export class PlayAlongPage extends React.Component {
 
     let renderedTracks = this.renderTracks()
 
-    return <div className={classNames(styles.play_along_page, { [styles.has_song]: !!renderedTracks })}>
+    return <div className={styles.play_along_page}>
       <TransitionGroup>
         {this.renderSettings()}
       </TransitionGroup>
 
       <div className={classNames(styles.play_along_workspace, { [styles.settings_open]: this.state.settingsPanelOpen })}>
         {this.state.songModel ? <h2>{this.state.songModel.title}</h2> : null}
-        {this.state.preset ? <section>
+        <div className={styles.practice_intro}>
           <Link to="/play-along">Back to songs</Link>
+          {this.state.song && <p>Press Play to hear the song. Follow the moving notes on the piano below or on your MIDI keyboard.</p>}
+          {this.state.song && !this.props.midiOutput && <p>Choose a sound output to hear playback.{" "}
+            <button type="button" onClick={() => trigger(this, "pickMidi")}>Device Setup</button>
+          </p>}
+          {this.state.loading && <p role="status">Loading song…</p>}
+          {!this.state.song && !this.state.loading && !songError && !this.state.enableEditor && <p>Choose a song from the library to start playing.</p>}
+        </div>
+        {this.state.preset ? <section className={styles.practice_intro}>
           <p>{this.state.preset.description}</p>
           <p>Chords (one per measure): {displayedChords(this.state.preset.chords, this.state.transpose, this.state.song?.metadata.keySignature || 0).join(" · ")}</p>
         </section> : null}
@@ -589,12 +598,12 @@ export class PlayAlongPage extends React.Component {
           {this.state.transposeError && <span role="alert">{this.state.transposeError}</span>}
         </div>}
         {this.renderSongTrackTools()}
-        <div className={classNames(staffStyles.staff_wrapper, styles.staff_wrapper)}>
-          {songError}
+        {songError}
+        {this.state.songTimer && this.renderTransportControls()}
+        {renderedTracks && <div className={classNames(staffStyles.staff_wrapper, styles.staff_wrapper)}>
           {renderedTracks}
-          {this.renderTransportControls()}
-        </div>
-        {this.state.enableEditor ? this.renderEditor() : this.renderKeyboard()}
+        </div>}
+        {this.state.enableEditor ? this.renderEditor() : this.state.songTimer && this.renderKeyboard()}
       </div>
       <Hotkeys keyMap={this.keyMap} />
       <Toast message={this.state.storageWarning} onDismiss={() => this.setState({storageWarning: null})} />
@@ -746,6 +755,8 @@ export class PlayAlongPage extends React.Component {
       lower={lower}
       upper={upper}
       className={styles.keyboard}
+      ariaLabel="Play Along piano"
+      announceRange
       midiOutput={this.props.midiOutput}
       heldNotes={this.state.heldNotes}
       onKeyDown={this.pressNote}
@@ -771,7 +782,7 @@ export class PlayAlongPage extends React.Component {
       stop = this.state.song.getStopInBeats()
     }
 
-    return <div className={styles.transport_controls}>
+    return <div className={styles.transport_controls} role="group" aria-label="Song playback controls">
       {
         this.state.songTimer ?
         <button
@@ -804,11 +815,11 @@ export class PlayAlongPage extends React.Component {
         title="Play position (in beats)"
       />
 
-      <input
+      <label><input
         checked={this.state.enablePauseOnMiss || false}
         onChange={this.getToggler("enablePauseOnMiss")}
         title="Automatically pause on miss"
-        type="checkbox" />
+        type="checkbox" /> Pause on misses</label>
 
       <span className={styles.loop_controls}>
         <span className={styles.label_text}>
@@ -844,14 +855,13 @@ export class PlayAlongPage extends React.Component {
         onUpdate={this.getSetter("metronomeMultiplier")}
       />
 
-      <input
+      <label><input
         checked={this.state.playNotes || false}
         onChange={(e) => {
           this.state.songTimer.clearPlayingNotes()
           this.getToggler("playNotes")(e)
         }}
-        title="Play notes to MIDI output"
-        type="checkbox" />
+        type="checkbox" /> Play song audio</label>
 
       <button onClick={e =>
         this.setState({

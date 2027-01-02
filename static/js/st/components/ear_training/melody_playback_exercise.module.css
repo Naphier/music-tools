@@ -4,22 +4,25 @@
     flex-direction: column;
     gap: 20px;
 
-    details.instructions {
-        margin-bottom: 10px;
-        summary {
-            cursor: pointer;
-            font-weight: bold;
-        }
+    .instructions { margin: 0 0 var(--panel-gap); }
+    .status { min-height: 1.5em; margin: var(--control-gap) 0; }
+    .hint {
+        margin-bottom: var(--control-gap);
+        summary { cursor: pointer; }
     }
 
-    .keyboard {
-        margin-top: auto;
-        position: static;
+    .keyboard.keyboard {
+        position: relative;
+        inset: auto;
+        height: clamp(108px, 18vw, 155px);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-panel);
     }
 
     .stat_controls {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 10px;
 
         > .stats_row {
@@ -33,6 +36,13 @@
             flex: 1;
         }
     }
+
+    .exercise_options {
+        margin-top: var(--panel-gap);
+        summary { cursor: pointer; }
+    }
+
+    fieldset { min-width: 0; }
 }
 
 .page_container {

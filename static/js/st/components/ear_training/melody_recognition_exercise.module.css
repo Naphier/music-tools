@@ -1,5 +1,21 @@
 .melody_recognition_exercise {
-    .auto_player {
+    .quiz_controls, .song_controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--control-gap);
+    }
+
+    .answers {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+        gap: var(--control-gap);
+        button { white-space: normal; }
+    }
+
+    .practice_options {
+        margin-top: var(--panel-gap);
+        > summary { cursor: pointer; }
     }
 
     .interval_settings {
@@ -93,9 +109,6 @@
         }
 
         .current_song {
-            margin-top: 20px;
-            background: color-mix(in oklab, var(--body-background), white 50%);
-            padding: 10px;
             display: flex;
             flex-direction: column;
             gap: 10px;
@@ -109,11 +122,6 @@
                 font-size: 18px;
             }
 
-            .song_controls {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
         }
     }
 }

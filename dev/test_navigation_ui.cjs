@@ -569,6 +569,101 @@ async function main() {
     assert.equal(await homeVolume.inputValue(), '125')
     await welcome.close()
 
+    for (const [name, viewport] of [
+      ['desktop', {width: 1280, height: 900}], ['mobile', {width: 390, height: 844}],
+    ]) {
+      const context = await browser.newContext({viewport, hasTouch: name === 'mobile'})
+      await context.addInitScript(() => {
+        localStorage.setItem('defaults:outputDeviceType', 'midi')
+        localStorage.setItem('defaults:midiOutput', JSON.stringify({id: 'test', channel: 0, program: 0}))
+        window.testMidiNotes = []
+        window.testMidiAccess = async () => ({
+          inputs: new Map(), outputs: new Map([['test', {id: 'test', name: 'Test output', send: ([status, note]) => {
+            if (status === 144) window.testMidiNotes.push(note)
+          }}]]),
+        })
+      })
+      let failOnce = name === 'desktop'
+      await context.route('**/static/music/interval_melodies/*.lml?*', route => {
+        if (failOnce) {
+          failOnce = false
+          return route.fulfill({status: 404})
+        }
+        return route.fulfill({body: 'c5 d5'})
+      })
+      const page = await context.newPage()
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(base + '/ear-training')
+      if (name === 'desktop') {
+        await page.getByRole('alert').getByText('Could not load the interval exercises.').waitFor()
+        await page.getByRole('button', {name: 'Retry', exact: true}).click()
+      }
+      const newInterval = page.getByRole('button', {name: 'New interval', exact: true})
+      await newInterval.waitFor()
+      const intervalChoices = page.getByRole('group', {name: 'Interval answers'})
+      assert.ok(await intervalChoices.getByRole('button', {name: 'Major second ascending', exact: true}).isDisabled())
+      await page.getByText('Practice options', {exact: true}).click()
+      await page.getByRole('button', {name: 'All off', exact: true}).click()
+      assert.ok(await newInterval.isDisabled())
+      await page.getByRole('checkbox', {name: 'Minor second ascending', exact: true}).check()
+      await page.getByRole('checkbox', {name: 'Major second ascending', exact: true}).check()
+      await page.getByText('Practice options', {exact: true}).click()
+      await newInterval.click()
+      await page.getByRole('status').getByText('Choose your answer.', {exact: true}).waitFor()
+      const intervalNotes = await page.evaluate(() => window.testMidiNotes)
+      assert.equal(intervalNotes.length, 2)
+      assert.equal(intervalNotes[0], 60)
+      assert.ok([61, 62].includes(intervalNotes[1]))
+      const correct = intervalNotes[1] === 62 ? 'Major second ascending' : 'Minor second ascending'
+      const answer = name === 'desktop' ? (intervalNotes[1] === 62 ? 'Minor second ascending' : 'Major second ascending') : correct
+      await intervalChoices.getByRole('button', {name: answer, exact: true}).click()
+      await page.getByRole('status').getByText(name === 'desktop' ? `The answer was ${correct}.` : 'Correct!', {exact: true}).waitFor()
+      await page.screenshot({path: path.join(out, `ear-interval-answer-${name}.png`)})
+      if (name === 'mobile') await page.getByRole('button', {name: 'Exercises', exact: true}).click()
+      await page.getByRole('link', {name: 'Play Back Melodies', exact: true}).click()
+      const piano = page.getByRole('group', {name: /Melody answer keyboard/})
+      await piano.waitFor()
+      await assertKeyboardFits(piano, 'button[data-note]', 25)
+      const newMelody = page.getByRole('button', {name: 'New melody', exact: true})
+      assert.ok((await newMelody.boundingBox()).y < (await piano.boundingBox()).y)
+      await page.evaluate(() => { window.testMidiNotes.length = 0 })
+      await newMelody.click()
+      await page.getByRole('status').getByText('Play the notes you heard.', {exact: true}).waitFor()
+      const notes = await page.evaluate(() => window.testMidiNotes.splice(0))
+      assert.equal(notes.length, 3)
+      await page.getByRole('button', {name: 'Repeat melody', exact: true}).click()
+      await page.getByRole('status').getByText('Play the notes you heard.', {exact: true}).waitFor()
+      assert.deepEqual(await page.evaluate(() => window.testMidiNotes.splice(0)), notes)
+      for (const pitch of notes) {
+        const note = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][pitch % 12] + Math.floor(pitch / 12)
+        const key = piano.locator(`button[data-note="${note}"]`)
+        if (name === 'mobile') await key.tap({position: {x: 3, y: (await key.boundingBox()).height - 5}})
+        else await key.press('Enter')
+      }
+      await page.getByRole('status').getByText('You got it', {exact: true}).waitFor()
+      assert.deepEqual(await page.evaluate(() => window.testMidiNotes), notes, 'each answer key sounds once')
+      await page.screenshot({path: path.join(out, `ear-melody-keyboard-${name}.png`)})
+
+      await context.route('**/songs/987.json', route => route.fulfill({json: {
+        song: {id: 987, title: 'Practice fixture', song: 'c5 d5 e5'},
+      }}))
+      await page.goto(base + '/song/987/practice-fixture')
+      const playAlongPiano = page.getByRole('group', {name: /Play Along piano/})
+      await playAlongPiano.waitFor()
+      await assertKeyboardFits(playAlongPiano, '[data-note]', 36)
+      await page.getByText('Press Play to hear the song.', {exact: false}).waitFor()
+      await page.getByRole('button', {name: 'Play', exact: true}).click()
+      await page.getByRole('button', {name: 'Pause', exact: true}).waitFor()
+      await page.getByRole('button', {name: 'Pause', exact: true}).click()
+      await page.screenshot({path: path.join(out, `play-along-controls-${name}.png`)})
+      await page.goto(base + '/play-along/beginner/missing')
+      await page.getByRole('alert').getByText('Beginner song not found', {exact: false}).waitFor()
+      assert.equal(await playAlongPiano.count(), 0)
+      await page.getByRole('link', {name: 'Back to songs', exact: true}).click()
+      await page.getByRole('heading', {name: 'Beginner songs', exact: true}).waitFor()
+      await context.close()
+    }
+
     const studio = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})
     const studioPage = await studio.newPage()
     studioPage.on('pageerror', error => errors.push(error.message))

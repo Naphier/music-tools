@@ -8,8 +8,12 @@
         flex-direction: column;
     }
 
-    .keyboard {
-        position: static;
+    .keyboard.keyboard {
+        position: relative;
+        inset: auto;
+        height: clamp(108px, 18vw, 155px);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-panel);
     }
 
     .staff_wrapper {
@@ -34,7 +38,7 @@
         align-items: center;
         gap: var(--control-gap);
         flex-wrap: wrap;
-        padding-inline: var(--panel-padding);
+        padding: var(--control-gap) var(--panel-padding);
 
         > * {
             margin-left: 0;
@@ -114,27 +118,9 @@
         margin: 20px 0;
     }
 
-    &.has_song {
-        .staff_wrapper {
-            .song_error {
-                position: absolute;
-                top: 0;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                background: var(--modal-backdrop);
-                z-index: 2;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-        }
-    }
-
-    &:not(.has_song) {
-        .song_error {
-            padding: 20px 0;
-        }
+    .song_error {
+        padding: var(--panel-padding);
+        color: var(--error-color);
     }
 
     .settings_label {
@@ -163,6 +149,10 @@
     }
 }
 
+.practice_intro {
+    padding: var(--control-gap) var(--panel-padding);
+    p { margin: 0.25rem 0; }
+}
 
 .pitch_controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px clamp(12px, 3vw, 40px); background: var(--surface); }
 .pitch_controls label { display: flex; align-items: center; gap: 8px; }

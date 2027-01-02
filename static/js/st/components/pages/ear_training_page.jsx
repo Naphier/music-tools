@@ -1,18 +1,10 @@
 import * as React from "react"
-import {Link, NavLink} from "react-router-dom"
+import {NavLink} from "react-router-dom"
 import classNames from "classnames"
 import {getSession} from "st/app"
 import NoteStats from "st/note_stats"
 
-import Select from "st/components/select"
-
-import {setTitle} from "st/globals"
-
-import * as types from "prop-types"
-import {TransitionGroup, CSSTransition} from "react-transition-group"
-import MidiButton from "st/components/midi_button"
-
-import {dispatch, trigger} from "st/events"
+import {trigger} from "st/events"
 
 import MelodyRecognitionExercise from "st/components/ear_training/melody_recognition_exercise"
 import MelodyPlaybackExercise from "st/components/ear_training/melody_playback_exercise"
@@ -55,8 +47,8 @@ export default class EarTrainingPage extends React.Component {
         <nav>
           <div className={sidebarStyles.nav_header}>Choose Exercise</div>
           <ul>
-            <li><NavLink to="/ear-training/interval-melodies" {...toggleActive}>Learn Intervals</NavLink></li>
-            <li><NavLink to="/ear-training/melody-playback" {...toggleActive}>Play Back Melodies</NavLink></li>
+            <li><NavLink to="/ear-training/interval-melodies" {...toggleActive} onClick={() => this.setState({sidebarOpen: false})}>Learn Intervals</NavLink></li>
+            <li><NavLink to="/ear-training/melody-playback" {...toggleActive} onClick={() => this.setState({sidebarOpen: false})}>Play Back Melodies</NavLink></li>
           </ul>
         </nav>
 
@@ -117,14 +109,9 @@ export default class EarTrainingPage extends React.Component {
 
   renderIntro() {
     return <div className={classNames(pageContainerStyles.page_container, styles.page_container, styles.choose_device)}>
-      <h3>Choose a MIDI output device for ear training</h3>
-      <p>The ear training tools require an output device to be configured.</p>
-
-      <MidiButton
-        midiInput={this.props.midiOutput}
-        pickMidi={() => {
-          trigger(this, "pickMidi")
-        }} />
+      <h2>Choose a sound output</h2>
+      <p>Select Internal piano or a connected MIDI output to hear the exercises.</p>
+      <button type="button" onClick={() => trigger(this, "pickMidi")}>Device Setup</button>
     </div>
   }
 }

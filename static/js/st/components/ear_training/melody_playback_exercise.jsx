@@ -1,14 +1,15 @@
 import * as React from "react"
 import classNames from "classnames"
-import * as types from "prop-types"
 
 import MersenneTwister from "mersennetwister"
 
 import NoteList from "st/note_list"
+import {SongNote, SongNoteList} from "st/song_note_list"
 import Slider from "st/components/slider"
 import Select from "st/components/select"
 
-import {MajorScale, parseNote } from "st/music"
+import {MajorScale, noteName, parseNote, OCTAVE_SIZE} from "st/music"
+import {MiddleCOctaveContext, keyboardOctaveOffset} from "st/keyboard_labels"
 
 import {parseMidiMessage} from "st/midi"
 
@@ -25,6 +26,7 @@ import styles from "./melody_playback_exercise.module.css"
 import sharedStyles from "st/components/shared.module.css"
 
 export default class MelodyPlaybackExercise extends React.Component {
+  static contextType = MiddleCOctaveContext
   static exerciseName = "Melody Playback"
   static exerciseId = "melody_playback"
 
@@ -53,17 +55,18 @@ export default class MelodyPlaybackExercise extends React.Component {
     }
 
     this.attemptColumns = 0
-    this.keyboardPressNote = this.keyboardPressNote.bind(this)
-    this.keyboardReleaseNote = this.keyboardReleaseNote.bind(this)
+    this.pressNote = this.pressNote.bind(this)
+    this.releaseNote = this.releaseNote.bind(this)
   }
 
   componentDidMount() {
     setTitle("Play Back Melodies Ear Training Exercise")
   }
 
-  midiOutputs() {
-    if (!this.props.midi) return []
-    return [...this.props.midi.outputs.values()]
+  componentWillUnmount() {
+    this.disposed = true
+    this.playback?.stop()
+    clearTimeout(this.nextMelodyTimer)
   }
 
   onMidiMessage(message) {
@@ -109,7 +112,9 @@ export default class MelodyPlaybackExercise extends React.Component {
       this.state.noteHistory.shift()
     }
 
-    if (this.state.noteHistory.toNoteString() == this.state.currentNotes.toNoteString()) {
+    const columnsMatch = this.state.currentNotes.every((column, index) =>
+      column.map(parseNote).sort().join() === this.state.noteHistory[index].map(parseNote).sort().join())
+    if (columnsMatch) {
       this.attemptColumns = 0
       this.props.recordAnswer(true)
       this.setState({
@@ -119,34 +124,38 @@ export default class MelodyPlaybackExercise extends React.Component {
         statusMessage: "You got it"
       })
 
-      setTimeout(() => {
-        this.setState({
-          locked: false,
-          statusMessage: null
-        })
-        this.pushMelody()
+      this.nextMelodyTimer = setTimeout(() => {
+        this.setState({locked: false}, () => this.pushMelody())
       }, 1000)
     } else if (this.attemptColumns >= this.state.currentNotes.length) {
       this.attemptColumns = 0
       this.props.recordAnswer(false)
+      this.setState({statusMessage: "Try again, or replay the melody."})
     }
   }
 
-  playMelody(notes=this.state.currentNotes) {
-    // need to add cancel
-    if (this.state.playing) {
-      console.warn("aborting playing, something is already playing")
-      return
+  async playMelody(notes=this.state.currentNotes) {
+    if (!notes?.length || this.state.playing) return
+    this.attemptColumns = 0
+    this.pressedNotes = {}
+    this.setState({currentNotes: notes, playing: true, canAnswer: false, statusMessage: "Listening…",
+      noteHistory: new NoteList([]), keyboardHeldNotes: {}})
+    try {
+      await this.props.midiOutput.ready?.()
+      if (this.disposed) return
+      const song = new SongNoteList()
+      notes.forEach((column, beat) => column.forEach(note => song.push(new SongNote(note, beat, 1))))
+      this.playback = song.play(this.props.midiOutput, {bpm: 120})
+      await this.playback.getPromise()
+      this.playback = null
+      if (!this.disposed) this.setState({playing: false, canAnswer: true, statusMessage: "Play the notes you heard."})
+    } catch {
+      if (!this.disposed) this.setState({playing: false, statusMessage: "Could not play audio. Check your sound output and try again."})
     }
-
-    this.setState({ playing: true })
-    this.props.midiOutput.playNoteList(notes).then(() => {
-      this.setState({ playing: false })
-    })
   }
 
   pushMelody() {
-    this.attemptColumns = 0
+    if (this.state.playing || this.state.locked) return
     let scaleRoot = null
 
     if (this.state.melodyScaleRoot == "random") {
@@ -158,7 +167,7 @@ export default class MelodyPlaybackExercise extends React.Component {
     let notes = new MajorScale(scaleRoot).getLooseRange(...this.state.melodyRange)
 
     let generator
-    if (this.state.continuousMelody && this.currentNotes) {
+    if (this.state.continuousMelody && this.state.currentNotes) {
       // reuse the same generator so the melody is smooth
       generator = this.state.currentNotes.generator
       generator.notes = notes // replace notes with the new set generated
@@ -185,31 +194,11 @@ export default class MelodyPlaybackExercise extends React.Component {
       list.sort((rowA, rowB) => parseNote(rowB[0]) - parseNote(rowA[0]))
     }
 
-    this.props.midiOutput.playNoteList(list).then(() => {
-      this.setState({ playing: false })
-    })
-
-    this.setState({
-      playing: true,
-      currentNotes: list
-    })
+    this.playMelody(list)
   }
 
   render() {
     let locked = this.state.playing || this.state.locked || false
-
-    let repeatButton, firstToggle
-    if (this.state.currentNotes) {
-      repeatButton = <button disabled={locked} onClick={(e) => {
-        e.preventDefault()
-        this.playMelody()
-      }}>Repeat melody</button>
-
-      firstToggle = <details>
-        <summary>First Note</summary>
-        {this.state.currentNotes[0]}
-      </details>
-    }
 
     let ranges = [
       {
@@ -221,23 +210,10 @@ export default class MelodyPlaybackExercise extends React.Component {
 
 
     let page = <div className={classNames(pageContainerStyles.page_container, styles.page_container)}>
-      <details className={styles.instructions}>
-        <summary>How does this work?</summary>
-        <p>Click <em>New melody</em> to listen to a randomly generated melody.
-          Play it back using the on-screen keyboard or your MIDI input device to
-          complete the exercise. You'll be given a new melody after figuring out what
-          you heard. You can trigger current the melody to replay by interacting with
-          any of the sliders or pedals on your MIDI controller.</p>
-      </details>
+      <p className={styles.instructions}>Start a new melody, then play it back on the piano below or on your connected MIDI keyboard.</p>
       <div className={styles.stat_controls}>
-        {repeatButton}
-        <button disabled={locked} onClick={(e) => {
-          e.preventDefault()
-          this.pushMelody()
-        }}>New melody</button>
-        {firstToggle}
-
-        <strong>{this.state.statusMessage}</strong>
+        <button type="button" disabled={locked} onClick={() => this.pushMelody()}>New melody</button>
+        <button type="button" disabled={locked || !this.state.currentNotes} onClick={() => this.playMelody()}>Repeat melody</button>
 
         <div className={styles.stats_row}>
           <div className={sharedStyles.stat_container}>
@@ -246,7 +222,15 @@ export default class MelodyPlaybackExercise extends React.Component {
           </div>
         </div>
       </div>
+      <p role="status" className={styles.status}>{this.state.statusMessage || "Press New melody to begin."}</p>
+      {this.renderKeyboard()}
+      {this.state.canAnswer && <details className={styles.hint}>
+        <summary>First note hint</summary>
+        {this.state.currentNotes[0].map(note => noteName(parseNote(note) + keyboardOctaveOffset(this.context) * OCTAVE_SIZE)).join(" · ")}
+      </details>}
 
+      <details className={styles.exercise_options}>
+      <summary>Exercise settings</summary>
       <fieldset>
         <legend>Notes per melody</legend>
         <div className={parentStyles.slider_group}>
@@ -295,15 +279,12 @@ export default class MelodyPlaybackExercise extends React.Component {
             })}
             onClick={e => {
               e.preventDefault();
-              this.setState({
-                melodyRange: r.range
-              })
+              this.setState({melodyRange: r.range, currentNotes: null, canAnswer: false, statusMessage: null})
             }}
+            disabled={locked}
+            aria-pressed={r.range.join(",") === this.state.melodyRange.join(",")}
             key={r.name}>{r.name}</button>
         })}
-        <span className={parentStyles.current_range}>
-          {this.state.melodyRange.join(" - ")}
-        </span>
       </fieldset>
 
       <fieldset>
@@ -328,6 +309,7 @@ export default class MelodyPlaybackExercise extends React.Component {
         <legend>Scale</legend>
         {this.renderScalePicker()}
       </fieldset>
+      </details>
     </div>
 
     return <div className={styles.melody_playback_exercise}>
@@ -336,15 +318,10 @@ export default class MelodyPlaybackExercise extends React.Component {
         <h1 className="visually_hidden">Melody Playback</h1>
       </div>
       {page}
-      {this.renderKeyboard()}
     </div>
   }
 
   renderScalePicker() {
-    if (!this.props.midi) {
-      return;
-    }
-
     return <label>
       <Select
         value={this.state.melodyScaleRoot}
@@ -356,23 +333,8 @@ export default class MelodyPlaybackExercise extends React.Component {
     </label>
   }
 
-  keyboardPressNote(note) {
-    if (this.props.midiOutput) {
-      this.props.midiOutput.noteOn(parseNote(note), 100)
-    }
-
-    this.pressNote(note)
-  }
-
-  keyboardReleaseNote(note) {
-    if (this.props.midiOutput) {
-      this.props.midiOutput.noteOff(parseNote(note))
-    }
-
-    this.releaseNote(note)
-  }
-
   pressNote(note) {
+    if (!this.state.canAnswer || this.state.playing || this.state.locked) return
     this.setState({
       keyboardHeldNotes: {
         ...this.state.keyboardHeldNotes,
@@ -382,7 +344,7 @@ export default class MelodyPlaybackExercise extends React.Component {
 
     this.pressedNotes = this.pressedNotes || {}
 
-    let newColumn = Object.keys(this.pressedNotes) == 0
+    let newColumn = Object.keys(this.pressedNotes).length === 0
 
     if (newColumn) {
       this.state.noteHistory.push([note])
@@ -422,7 +384,11 @@ export default class MelodyPlaybackExercise extends React.Component {
       heldNotes={this.state.keyboardHeldNotes}
       midiOutput={this.props.midiOutput}
       className={styles.keyboard}
-      onKeyDown={this.keyboardPressNote}
-      onKeyUp={this.keyboardReleaseNote} />
+      ariaLabel="Melody answer keyboard"
+      announceRange
+      keyButtons
+      inputDisabled={this.state.playing}
+      onKeyDown={this.pressNote}
+      onKeyUp={this.releaseNote} />
   }
 }
