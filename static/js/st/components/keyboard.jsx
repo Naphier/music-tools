@@ -2,7 +2,8 @@
 import * as React from "react"
 import classNames from "classnames"
 
-import {parseNote, noteName, LETTER_OFFSETS} from "st/music"
+import {parseNote, noteName, LETTER_OFFSETS, OCTAVE_SIZE} from "st/music"
+import {MiddleCOctaveContext, keyboardOctaveOffset} from "st/keyboard_labels"
 import {keyCodeToChar, noteForKey} from "st/keyboard_input"
 import * as types from "prop-types"
 
@@ -11,6 +12,8 @@ import styles from "./keyboard.module.css"
 const BLACK_KEY_RATIO = 0.8
 
 export default class Keyboard extends React.PureComponent {
+  static contextType = MiddleCOctaveContext
+
   static propTypes = {
     lower: types.oneOfType([types.string, types.number]),
     upper: types.oneOfType([types.string, types.number]),
@@ -18,7 +21,7 @@ export default class Keyboard extends React.PureComponent {
     className: types.string,
     ariaLabel: types.string,
     keyButtons: types.bool,
-    standardOctaves: types.bool,
+    announceRange: types.bool,
     typingRoot: types.string,
   }
 
@@ -136,6 +139,9 @@ export default class Keyboard extends React.PureComponent {
     let keys = [];
     const Key = this.props.keyButtons ? "button" : "div"
     const [lower, upper] = this.pitchRange()
+    const labelForPitch = pitch => noteName(pitch + keyboardOctaveOffset(this.context) * OCTAVE_SIZE)
+    const ariaLabel = this.props.announceRange && this.props.ariaLabel
+      ? `${this.props.ariaLabel}, ${labelForPitch(lower)} to ${labelForPitch(upper)}` : this.props.ariaLabel
 
     if (lower >= upper) {
       throw "lower must be less than upper for keyboard";
@@ -156,7 +162,7 @@ export default class Keyboard extends React.PureComponent {
         [styles.active]: this.state.activeNotes[name]
       })
 
-      const label = this.props.standardOctaves ? noteName(pitch - 12) : name
+      const label = labelForPitch(pitch)
       keys.push(<Key key={pitch}
         type={this.props.keyButtons ? "button" : undefined}
         aria-label={this.props.keyButtons ? label : undefined}
@@ -181,9 +187,9 @@ export default class Keyboard extends React.PureComponent {
     const widthUnits = position + (this.isBlack(upper) ? BLACK_KEY_RATIO / 2 : 0)
     return <div className={classNames(styles.keyboard, "keyboard", this.props.className)}
       onContextMenu={event => event.preventDefault()}
-      aria-label={this.props.ariaLabel}
-      role={this.props.ariaLabel ? "group" : undefined}
-      tabIndex={this.props.ariaLabel && !this.props.keyButtons ? 0 : undefined}
+      aria-label={ariaLabel}
+      role={ariaLabel ? "group" : undefined}
+      tabIndex={ariaLabel && !this.props.keyButtons ? 0 : undefined}
       style={{"--keyboard-units": widthUnits, "--black-key-ratio": BLACK_KEY_RATIO}}>{keys}</div>
   }
 

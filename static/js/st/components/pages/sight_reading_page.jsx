@@ -692,6 +692,7 @@ export default class SightReadingPage extends React.Component {
           />
       } else {
         staff = this.state.currentStaff.render.call(this, {
+          fixedNoteRange: this.state.currentStaff.mode === "notes" ? this.state.currentStaff.range : undefined,
           heldNotes: this.state.heldNotes,
           notes: this.state.notes,
           keySignature: this.state.keySignature,

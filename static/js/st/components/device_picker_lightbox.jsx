@@ -10,6 +10,7 @@ import PianoVolume from "st/components/piano_volume"
 import {ActionIcon} from "st/components/control_icons"
 import Select from "st/components/select"
 import {MidiChannel} from "st/midi"
+import {MIDDLE_C_OPTIONS} from "st/keyboard_labels"
 import styles from "./device_picker_lightbox.module.css"
 
 export default class DevicePickerLightbox extends Lightbox {
@@ -108,6 +109,13 @@ export default class DevicePickerLightbox extends Lightbox {
 
       {midiSetup}
       {this.renderOutputPicker()}
+
+      <div className={styles.input_row}>
+        <label className={styles.label} htmlFor="keyboard-labels">Keyboard labels</label>
+        {" "}
+        <Select id="keyboard-labels" value={this.props.middleCOctave}
+          onChange={this.props.onMiddleCOctaveChange} options={MIDDLE_C_OPTIONS} />
+      </div>
 
       {this.props.midi ?
         <p className={styles.monitor_link}>

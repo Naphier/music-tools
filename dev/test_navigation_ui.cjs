@@ -151,6 +151,53 @@ async function main() {
       await context.close()
     }
 
+    for (const [device, viewport] of [
+      ['desktop', {width: 1280, height: 900}],
+      ['mobile', {width: 390, height: 844}],
+    ]) {
+      const context = await browser.newContext({viewport})
+      const page = await context.newPage()
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(base + '/')
+      const session = page.getByRole('region', {name: 'Practice session'})
+      const staffBox = session.locator('[class*="sight_reading_page_staff_wrapper"]')
+      const keyboard = session.locator('.keyboard')
+      for (const [staff, pitches] of [
+        ['treble', [67, 57, 84]],
+        ['bass', [48, 36, 64]],
+        ['grand', [60, 36, 84]],
+      ]) {
+        let baseline
+        for (const pitch of pitches) {
+          await page.evaluate(({staff, pitch}) => {
+            localStorage.setItem('sightreading.trainer.v1', JSON.stringify({
+              version: 1, staff, generator: 'random', key: 'C', generatorSettings: {notes: 1, noteRange: [pitch, pitch]},
+            }))
+          }, {staff, pitch})
+          await page.goto(base + '/staff')
+          await staffBox.locator(`[data-midi-note="${pitch}"]`).first().waitFor()
+          const bounds = await staffBox.boundingBox()
+          const geometry = [bounds.height, (await keyboard.boundingBox()).y - bounds.y]
+          baseline ||= geometry
+          assert.deepEqual(geometry, baseline, `${staff} ${device} keeps the score and keyboard stable at MIDI pitch ${pitch}`)
+          assert.ok(await staffBox.evaluate(element => {
+            const {top, bottom} = element.getBoundingClientRect()
+            const glyphs = element.querySelectorAll('[data-midi-note] img, [class*="ledger_line"]')
+            return glyphs.length > 0 && [...glyphs].every(glyph => {
+              const bounds = glyph.getBoundingClientRect()
+              return bounds.top >= top && bounds.bottom <= bottom
+            })
+          }), `${staff} ${device} keeps the full noteheads and ledger lines visible at MIDI pitch ${pitch}`)
+          if (staff === 'grand' && pitch !== pitches[0]) {
+            await page.screenshot({path: path.join(out, `fixed-staff-ledgers-${device}-${pitch}.png`)})
+          }
+          await session.getByRole('button', {name: 'Scroll', exact: true}).click()
+          assert.equal((await staffBox.boundingBox()).height, baseline[0])
+        }
+      }
+      await context.close()
+    }
+
     for (const [name, viewport, theme, signedIn] of [
       ['desktop-dark', {width: 1280, height: 900}, 'dark', true],
       ['desktop-light', {width: 1280, height: 900}, 'light', false],
@@ -424,7 +471,12 @@ async function main() {
     await checkGain(0.75)
     const setup = welcomePage.getByRole('dialog', {name: 'Device Setup'})
     const deviceVolume = setup.getByRole('slider', {name: 'Internal piano volume'})
+    const keyboardLabels = setup.getByRole('combobox', {name: 'Keyboard labels'})
     await welcomePage.getByRole('button', {name: 'MIDI device setup'}).click()
+    assert.equal(await keyboardLabels.inputValue(), '4')
+    assert.deepEqual(await keyboardLabels.getByRole('option').allTextContents(), [
+      'Middle C = C5 (MIDI notation)', 'Middle C = C4 (Standard)', 'Middle C = C3 (Yamaha Standard)',
+    ])
     assert.equal(await deviceVolume.inputValue(), '75')
     assert.equal(await setup.getByRole('button', {name: /save/i}).count(), 0)
     await deviceVolume.fill('125')
@@ -437,6 +489,8 @@ async function main() {
     await browse.getByRole('link', {name: 'Staff', exact: true}).click()
     await welcomePage.waitForURL(base + '/staff')
     await welcomePage.getByRole('heading', {name: 'Sight Reading'}).waitFor()
+    const middleC = welcomePage.locator('.keyboard [data-note="C5"]')
+    assert.equal(await middleC.getAttribute('data-key-label'), 'C4')
     await welcomePage.goto(base + '/staff2')
     await welcomePage.getByRole('region', {name: 'Practice session'}).waitFor()
     await welcome.addCookies([{name: 'guitarTab', value: 'off', url: base}, {name: 'signedIn', value: '1', url: base}])
@@ -464,6 +518,7 @@ async function main() {
     const outputType = setup.getByRole('combobox', {name: 'Output type'})
     await outputType.selectOption('none')
     assert.equal(await deviceVolume.count(), 0)
+    assert.equal(await keyboardLabels.inputValue(), '4')
     assert.equal(await welcomePage.evaluate(() => localStorage.getItem('defaults:outputDeviceType')), 'none')
     await welcomePage.reload()
     await home.getByText('Off', {exact: true}).waitFor()
@@ -483,7 +538,31 @@ async function main() {
     assert.equal(await setup.getByRole('combobox', {name: 'Instrument'}).inputValue(), '24')
     await setup.getByRole('button', {name: 'Test MIDI keys'}).click()
     assert.equal(await welcomePage.evaluate(() => window.testMidiInput.onmidimessage), undefined)
+    await keyboardLabels.selectOption('3')
+    await welcomePage.goto(base + '/staff')
+    assert.equal(await middleC.getAttribute('data-key-label'), 'C3')
+    const playMiddleC = async () => {
+      await welcomePage.evaluate(() => { window.testMidiMessages.length = 0 })
+      await middleC.click()
+      assert.deepEqual(await welcomePage.evaluate(() => window.testMidiMessages
+        .filter(([status]) => status === 144 || status === 128).map(([status, pitch]) => [status, pitch])), [[144, 60], [128, 60]])
+    }
+    await playMiddleC()
+    const deviceSetup = welcomePage.getByRole('button', {name: 'MIDI device setup', exact: true})
+    await deviceSetup.click()
+    assert.equal(await keyboardLabels.inputValue(), '3')
+    await keyboardLabels.selectOption('5')
+    await setup.getByRole('button', {name: 'Close device setup'}).click()
+    assert.equal(await middleC.getAttribute('data-key-label'), 'C5')
+    await playMiddleC()
+    await welcomePage.goto(base + '/scales')
+    await welcomePage.locator('main select').first().selectOption('piano')
+    const scaleMiddleC = welcomePage.getByRole('group', {name: /Two-octave piano/}).locator('[data-pitch="60"]')
+    assert.match(await scaleMiddleC.getAttribute('aria-label'), /^C5\b/)
+    await welcomePage.goto(base + '/')
+    await home.getByRole('button', {name: 'Change output'}).click()
     await outputType.selectOption('internal')
+    await keyboardLabels.selectOption('4')
     assert.equal(await deviceVolume.inputValue(), '125')
     await welcomePage.keyboard.press('Escape')
     await setup.waitFor({state: 'hidden'})

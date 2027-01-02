@@ -38,8 +38,8 @@ export default function PianoSynthPage() {
         <SearchSelect id="piano-voice" value={voice} options={PIANO_VOICES} onChange={setVoice}
           placeholder="Search voices…" emptyMessage="No matching voices" />
       </div>
-      <Keyboard className={styles.keyboard} ariaLabel="Piano keyboard, C3 to C5"
-        lower={48} upper={72} typingRoot="C4" standardOctaves
+      <Keyboard className={styles.keyboard} ariaLabel="Piano keyboard" announceRange
+        lower={48} upper={72} typingRoot="C4"
         onKeyDown={play} onKeyUp={note => synth.current?.noteOff(parseNote(note))} />
       <p className={styles.shortcuts}>Computer keys <kbd>Z</kbd>–<kbd>M</kbd> and <kbd>Q</kbd>–<kbd>I</kbd></p>
     </section>

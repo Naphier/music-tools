@@ -2,6 +2,10 @@
 
 See the [site guide](https://music-tools.naplandgames.com/about) for help using the tools.
 
+Device Setup saves the keyboard labeling preference in this browser. Middle C
+defaults to C4. Select C5 for MIDI notation or C3 for Yamaha Standard. The
+preference changes the labels on piano keys and leaves their pitches unchanged.
+
 ## Trainer preferences and hit statistics
 
 Signed-in accounts store trainer preferences in PostgreSQL; guests store them in
