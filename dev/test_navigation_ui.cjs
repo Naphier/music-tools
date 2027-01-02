@@ -95,13 +95,62 @@ async function main() {
     if (session.currentUser && /googleAccount=linked/.test(req.headers.cookie || '')) {
       session.currentUser = {...session.currentUser, googleLinked: true}
     }
-    res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:undefined});</script><script src="/bundle.js"></script></body></html>`)
+    res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta id="csrf_token" content="preview-csrf"><link rel="stylesheet" href="/bundle.css"></head><body><div id="page"></div><script>window.ST_initial_session=${JSON.stringify(session)};Object.defineProperty(navigator,'requestMIDIAccess',{value:window.testMidiAccess});</script><script src="/bundle.js"></script></body></html>`)
   })
   let browser
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
     const base = `http://127.0.0.1:${server.address().port}`
     browser = await chromium.launch({headless: true, ...(process.env.CHROME_BIN ? {executablePath: process.env.CHROME_BIN} : {})})
+    for (const hasTouch of [false, true]) {
+      const context = await browser.newContext({hasTouch, viewport: hasTouch
+        ? {width: 390, height: 844} : {width: 1280, height: 1050}})
+      const page = await context.newPage()
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(base + '/drum-machine')
+      const editor = page.getByRole('region', {name: 'Pattern editor'})
+      const grid = editor.getByRole('table')
+      await grid.waitFor()
+      const steps = grid.locator('tbody td button')
+      const square = async count => {
+        assert.equal(await steps.count(), count * 8)
+        assert.ok(await steps.evaluateAll((buttons, minSize) => buttons.every(button => {
+          const {width, height} = button.getBoundingClientRect()
+          return Math.abs(width - height) < 0.1 && width >= minSize
+        }), hasTouch ? 44 : 40), 'all drum steps are square and large enough for the input')
+      }
+      await square(16)
+      await page.screenshot({path: path.join(out, `drum-grid-${hasTouch ? 'mobile' : 'desktop'}.png`)})
+      await page.getByLabel('Length').selectOption('2')
+      await page.getByLabel('Time signature').selectOption('6/8')
+      await square(48)
+      await page.getByRole('combobox', {name: /Subdivision/}).selectOption('triplet')
+      await square(36)
+      await grid.getByRole('columnheader', {name: '2.6', exact: true}).waitFor()
+      await grid.getByRole('columnheader', {name: 'trip', exact: true}).first().waitFor()
+      const scroll = page.locator('[aria-label="Scrollable drum steps"]')
+      assert.ok(await scroll.evaluate(el => el.scrollWidth > el.clientWidth))
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth })
+      const track = grid.getByRole('button', {name: 'Mute Kick', exact: true})
+      const trackBox = await track.boundingBox()
+      const scrollBox = await scroll.boundingBox()
+      assert.ok(trackBox.x >= scrollBox.x && trackBox.x + trackBox.width <= scrollBox.x + scrollBox.width)
+      const step = grid.getByRole('button', {name: 'Kick, bar 2, beat 6, subdivision 3', exact: true})
+      const pressed = await step.getAttribute('aria-pressed')
+      if (hasTouch) await step.tap()
+      else await step.press('Space')
+      assert.notEqual(await step.getAttribute('aria-pressed'), pressed)
+      await page.screenshot({path: path.join(out, `drum-grid-triplets-${hasTouch ? 'mobile' : 'desktop'}.png`)})
+      const playback = page.getByRole('region', {name: 'Playback controls'})
+      await playback.getByRole('button', {name: 'Play', exact: true}).click()
+      const playhead = grid.locator('thead [class*="playhead"]')
+      await playhead.waitFor()
+      await playback.getByRole('button', {name: 'Stop', exact: true}).click()
+      await playhead.waitFor({state: 'detached'})
+      await context.close()
+    }
+
     for (const [name, viewport, theme, signedIn] of [
       ['desktop-dark', {width: 1280, height: 900}, 'dark', true],
       ['desktop-light', {width: 1280, height: 900}, 'light', false],
@@ -281,20 +330,170 @@ async function main() {
       assert.doesNotMatch(await c.getAttribute('class'), /keyboard_active/)
       await scalesLink.click()
       await page.waitForFunction(() => window.pianoMeter.context.state === 'closed')
+      await page.goto(base + '/staff')
       if (signedIn) {
-        await page.goto(base + '/')
         const saved = page.waitForResponse(response => response.url().endsWith('/trainer-preferences.json'))
         await page.getByRole('button', {name: 'Hide keyboard'}).click()
         assert.equal((await saved).ok(), true)
         await page.waitForFunction(() => localStorage.getItem('sightreading.trainer.pending.v1.user.1') === 'false')
         assert.equal(await page.getByText(/Saving settings|Settings saved to account/).count(), 0)
       }
+      const scrollSpeed = page.getByRole('slider', {name: 'Scroll speed'})
+      await scrollSpeed.waitFor()
+      assert.equal(await scrollSpeed.inputValue(), '100')
+      await scrollSpeed.press('Home')
+      assert.equal(await scrollSpeed.inputValue(), '30')
+      const slowSpeedSave = signedIn && page.waitForResponse(response => {
+        if (!response.url().endsWith('/trainer-preferences.json')) return false
+        const payload = new URLSearchParams(response.request().postData()).get('preferences')
+        const saved = JSON.parse(payload)
+        return saved?.speed === 30 && saved.mode === 'scroll'
+      })
+      const scrollMode = page.getByRole('button', {name: 'Scroll', exact: true})
+      await scrollMode.click()
+      if (slowSpeedSave) assert.equal((await slowSpeedSave).ok(), true)
+      assert.ok(await scrollSpeed.isDisabled())
+      await page.reload()
+      assert.equal(await scrollMode.getAttribute('aria-pressed'), 'true')
+      assert.equal(await scrollSpeed.inputValue(), '30')
+      await page.screenshot({path: path.join(out, `staff-slow-scroll-${name}.png`)})
       await context.close()
     }
+    const welcome = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})
+    await welcome.addInitScript(() => {
+      localStorage.setItem('napland:theme', 'system')
+      window.testMidiMessages = []
+      window.testMidiInput = {name: 'Test MIDI keys'}
+      window.testMidiAccess = async () => ({
+        inputs: new Map([['keys', window.testMidiInput]]),
+        outputs: new Map([['synth', {id: 'synth', name: 'Test MIDI synth', send: data => window.testMidiMessages.push([...data])}]]),
+      })
+      window.homePianoNotes = 0
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function(...args) {
+        window.homePianoNotes += 1
+        return start.apply(this, args)
+      }
+      const connect = AudioNode.prototype.connect
+      AudioNode.prototype.connect = function(destination, ...args) {
+        if (this instanceof GainNode && destination instanceof AudioDestinationNode) window.homePianoGain = this.gain
+        return connect.call(this, destination, ...args)
+      }
+    })
+    const welcomePage = await welcome.newPage()
+    welcomePage.on('pageerror', error => errors.push(error.message))
+    await welcomePage.goto(base + '/')
+    const home = welcomePage.getByRole('main')
+    await home.getByRole('heading', {name: 'Welcome to Napland Music Tools', exact: true}).waitFor()
+    const browse = home.getByRole('navigation', {name: 'Browse tools'})
+    const sidebar = welcomePage.getByRole('navigation', {name: 'Music tools', exact: true})
+    for (const group of ['Training', 'Practice', 'Reference']) {
+      const sidebarLinks = sidebar.getByRole('region', {name: group}).getByRole('link')
+      const tileLinks = browse.getByRole('region', {name: group}).getByRole('link')
+      const destinations = links => links.evaluateAll(items => items.map(link => link.getAttribute('href')))
+      assert.deepEqual(await destinations(tileLinks), await destinations(sidebarLinks))
+    }
+    const login = home.getByRole('link', {name: 'Log in', exact: true})
+    assert.equal(new URL(await login.getAttribute('href'), base).searchParams.get('return_to'), '/')
+    await home.getByRole('link', {name: 'Create account', exact: true}).waitFor()
+    const guestStats = home.getByRole('button', {name: 'View stats', exact: true})
+    assert.equal(await guestStats.locator('svg').count(), 1)
+    await guestStats.press('Enter')
+    const statsPrompt = welcomePage.getByRole('dialog', {name: 'View stats'})
+    await statsPrompt.getByText('You need an account to view your practice stats.').waitFor()
+    const createAccount = statsPrompt.getByRole('link', {name: 'Create account', exact: true})
+    const signupUrl = new URL(await createAccount.getAttribute('href'), base)
+    assert.equal(signupUrl.pathname, '/register')
+    assert.equal(signupUrl.searchParams.get('return_to'), '/stats')
+    assert.equal(welcomePage.url(), base + '/')
+    await welcomePage.screenshot({path: path.join(out, 'home-stats-account-prompt.png')})
+    await welcomePage.keyboard.press('Escape')
+    await statsPrompt.waitFor({state: 'hidden'})
+    await home.getByText('Internal piano', {exact: true}).waitFor()
+    await home.getByRole('button', {name: 'Play test note'}).click()
+    await welcomePage.waitForFunction(() => window.homePianoNotes > 0)
+    const homeVolume = home.getByRole('slider', {name: 'Internal piano volume'})
+    assert.equal(await homeVolume.inputValue(), '100')
+    const checkGain = gain => welcomePage.waitForFunction(target => Math.abs(window.homePianoGain?.value - target) < 0.01, gain)
+    await checkGain(1)
+    await homeVolume.press('End')
+    await checkGain(1.5)
+    await homeVolume.press('Home')
+    await checkGain(0)
+    await homeVolume.fill('75')
+    await checkGain(0.75)
+    const setup = welcomePage.getByRole('dialog', {name: 'Device Setup'})
+    const deviceVolume = setup.getByRole('slider', {name: 'Internal piano volume'})
+    await welcomePage.getByRole('button', {name: 'MIDI device setup'}).click()
+    assert.equal(await deviceVolume.inputValue(), '75')
+    assert.equal(await setup.getByRole('button', {name: /save/i}).count(), 0)
+    await deviceVolume.fill('125')
+    await checkGain(1.25)
+    await welcomePage.screenshot({path: path.join(out, 'device-setup-desktop-light.png'), animations: 'disabled'})
+    await setup.getByRole('button', {name: 'Close device setup'}).click()
+    assert.equal(await homeVolume.inputValue(), '125')
+    await welcomePage.screenshot({path: path.join(out, 'home-desktop-light.png')})
+    assert.equal(await home.getByRole('link', {name: 'Start Staff training'}).count(), 0)
+    await browse.getByRole('link', {name: 'Staff', exact: true}).click()
+    await welcomePage.waitForURL(base + '/staff')
+    await welcomePage.getByRole('heading', {name: 'Sight Reading'}).waitFor()
+    await welcomePage.goto(base + '/staff2')
+    await welcomePage.getByRole('region', {name: 'Practice session'}).waitFor()
+    await welcome.addCookies([{name: 'guitarTab', value: 'off', url: base}, {name: 'signedIn', value: '1', url: base}])
+    await welcomePage.emulateMedia({colorScheme: 'dark'})
+    await welcomePage.goto(base + '/')
+    await home.getByRole('heading', {name: 'Welcome back, Sean', exact: true}).waitFor()
+    const statsLink = home.getByRole('link', {name: 'View stats', exact: true})
+    const accountLink = home.getByRole('link', {name: 'Account', exact: true})
+    assert.equal(await statsLink.getAttribute('href'), '/stats')
+    assert.equal(await statsLink.locator('svg').count(), 1)
+    assert.equal(await accountLink.getAttribute('href'), '/account')
+    assert.equal(await accountLink.locator('svg').count(), 1)
+    assert.equal(await home.getByRole('button', {name: 'Change output'}).locator('svg').count(), 1)
+    assert.equal(await browse.getByRole('link', {name: 'Guitar Tab'}).count(), 0)
+    assert.equal(await login.count(), 0)
+    await welcomePage.screenshot({path: path.join(out, 'home-returning-desktop-dark.png')})
+    await welcomePage.setViewportSize({width: 390, height: 844})
+    await welcomePage.reload()
+    await accountLink.waitFor()
+    await welcomePage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
+    await welcomePage.screenshot({path: path.join(out, 'home-mobile-dark.png')})
+    await home.getByRole('button', {name: 'Change output'}).click()
+    assert.equal(await deviceVolume.inputValue(), '125')
+    await welcomePage.screenshot({path: path.join(out, 'device-setup-mobile-dark.png'), animations: 'disabled'})
+    const outputType = setup.getByRole('combobox', {name: 'Output type'})
+    await outputType.selectOption('none')
+    assert.equal(await deviceVolume.count(), 0)
+    assert.equal(await welcomePage.evaluate(() => localStorage.getItem('defaults:outputDeviceType')), 'none')
+    await welcomePage.reload()
+    await home.getByText('Off', {exact: true}).waitFor()
+    assert.ok(await home.getByRole('button', {name: 'Play test note'}).isDisabled())
+    await home.getByRole('button', {name: 'Change output'}).click()
+    await setup.getByRole('button', {name: 'Test MIDI keys'}).click()
+    await setup.getByRole('checkbox', {name: 'Forward MIDI input to output'}).check()
+    await outputType.selectOption('midi')
+    await setup.getByRole('button', {name: 'Test MIDI synth'}).click()
+    await setup.getByRole('combobox', {name: 'Instrument'}).selectOption('24')
+    await setup.getByRole('button', {name: 'Play test note'}).click()
+    await welcomePage.waitForFunction(() => window.testMidiMessages.some(([command, pitch, velocity]) => command === 144 && pitch === 60 && velocity > 0))
+    await welcomePage.reload()
+    await home.getByText('Test MIDI synth', {exact: true}).waitFor()
+    await welcomePage.getByRole('button', {name: 'MIDI device: Test MIDI keys'}).click()
+    assert.ok(await setup.getByRole('checkbox', {name: 'Forward MIDI input to output'}).isChecked())
+    assert.equal(await setup.getByRole('combobox', {name: 'Instrument'}).inputValue(), '24')
+    await setup.getByRole('button', {name: 'Test MIDI keys'}).click()
+    assert.equal(await welcomePage.evaluate(() => window.testMidiInput.onmidimessage), undefined)
+    await outputType.selectOption('internal')
+    assert.equal(await deviceVolume.inputValue(), '125')
+    await welcomePage.keyboard.press('Escape')
+    await setup.waitFor({state: 'hidden'})
+    assert.equal(await homeVolume.inputValue(), '125')
+    await welcome.close()
+
     const studio = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'light'})
     const studioPage = await studio.newPage()
     studioPage.on('pageerror', error => errors.push(error.message))
-    await studioPage.goto(base + '/')
+    await studioPage.goto(base + '/staff')
     await studioPage.getByRole('heading', {name: 'Sight Reading'}).waitFor()
     const session = studioPage.getByRole('region', {name: 'Practice session'})
     assert.equal(await studioPage.locator('html').getAttribute('data-theme'), 'dark')
@@ -783,6 +982,7 @@ async function main() {
     await studioPage.getByRole('link', {name: 'Guitar Tab', exact: true}).click()
     await studioPage.waitForURL(base + '/guitar-tab')
     const tabEditor = studioPage.getByRole('region', {name: 'Guitar tab editor'})
+    assert.equal(await tabEditor.getByRole('button', {name: 'Google Drive', exact: true}).count(), 0)
     const highE = tabEditor.getByRole('textbox', {name: 'Measure 1, High E string, step 1', exact: true})
     const bString = tabEditor.getByRole('textbox', {name: 'Measure 1, B string, step 1', exact: true})
     await tabEditor.getByRole('textbox', {name: 'Tab title'}).fill('Tab draft')
@@ -858,7 +1058,7 @@ async function main() {
         const boundary = request.headers()['content-type'].split('boundary=')[1]
         const [, metadataPart, dataPart] = boundary ? request.postData().split(`--${boundary}`) : []
         const metadata = boundary ? JSON.parse(metadataPart.split('\r\n\r\n')[1]) : request.postDataJSON()
-        const data = boundary ? dataPart.split('\r\n\r\n')[1].trim() : ''
+        const data = boundary ? dataPart.slice(dataPart.indexOf('\r\n\r\n') + 4, -2) : ''
         const id = String(driveFiles.length + 1)
         driveFiles.push({id, ...metadata, data, size: String(Buffer.byteLength(data))})
         return route.fulfill({headers: cors, json: {id}})
@@ -869,14 +1069,15 @@ async function main() {
           expireDriveRequest = false
           return route.fulfill({status: 401, headers: cors, json: {error: 'expired'}})
         }
-        return route.fulfill({headers: cors, contentType: 'application/json', body: driveFiles.find(file => file.id === id).data})
+        const file = driveFiles.find(file => file.id === id)
+        return route.fulfill({headers: cors, contentType: file.mimeType, body: file.data})
       }
       const query = url.searchParams.get('q')
       const [, key, value] = query.match(/key='([^']+)' and value='([^']+)'/)
       const parent = query.match(/'([^']+)' in parents/)?.[1]
       return route.fulfill({headers: cors, json: {files: driveFiles.filter(file =>
         file.appProperties[key] === value && (!parent || file.parents.includes(parent)))
-        .map(({id, name, size}) => ({id, name, size}))}})
+        .map(({id, name, mimeType, size}) => ({id, name, mimeType, size}))}})
     })
     const openDrive = async (first = false) => {
       await studioPage.getByRole('button', {name: 'Google Drive', exact: true}).click()
@@ -888,28 +1089,108 @@ async function main() {
     await studioPage.goto(base + '/chord-sheet')
     const sheetTitle = studioPage.getByRole('textbox', {name: 'Song title', exact: true})
     await sheetTitle.fill('Drive sheet')
-    await studioPage.getByRole('textbox', {name: 'Chords and lyrics'}).fill('[Dm] Practice')
+    const sheetSource = studioPage.getByRole('textbox', {name: 'Chords and lyrics'})
+    await sheetSource.fill('{voicing: Dm:verse = x-x-0-2-3-1}\n[Dm:verse] Práctica\n')
+    await studioPage.getByRole('tab', {name: 'Practice', exact: true}).click()
+    const transpose = studioPage.getByRole('combobox', {name: 'Transpose'})
+    await transpose.selectOption('2')
+    await studioPage.getByRole('tab', {name: 'Create', exact: true}).click()
     let drive = await openDrive(true)
     await drive.getByRole('button', {name: 'Save a copy to Drive'}).click()
-    await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).waitFor()
+    await drive.getByRole('button', {name: 'Drive sheet.txt', exact: true}).waitFor()
     const rootFolder = driveFiles.find(file => file.name === 'Napland Music Tools Saves')
     const chordFolder = driveFiles.find(file => file.name === 'Chord Sheets')
     assert.deepEqual(chordFolder.parents, [rootFolder.id])
-    assert.deepEqual(driveFiles.find(file => file.name === 'Drive sheet.json').parents, [chordFolder.id])
+    const sheetFile = driveFiles.find(file => file.name === 'Drive sheet.txt')
+    assert.deepEqual(sheetFile.parents, [chordFolder.id])
+    assert.equal(sheetFile.mimeType, 'text/plain')
+    const writtenSheet = '{voicing: Em:verse = x-x-2-4-5-3}\n[Em:verse] Práctica\n'
+    assert.equal(sheetFile.data, '{title: Drive sheet}\n' + writtenSheet)
     const readme = driveFiles.find(file => file.name === 'readme.txt')
     assert.deepEqual(readme.parents, [rootFolder.id])
     assert.match(readme.data, /Napland Music Tools/)
-    await studioPage.screenshot({path: path.join(out, 'google-drive-sheet-library.png')})
+    await studioPage.screenshot({path: path.join(out, 'google-drive-sheet-library.png'), animations: 'disabled'})
     await drive.getByRole('button', {name: 'Close', exact: true}).click()
     await sheetTitle.fill('Temporary sheet')
     drive = await openDrive()
     expireDriveRequest = true
     const refreshBeforeOpen = driveRefreshes
     studioPage.once('dialog', dialog => dialog.accept())
-    await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).click()
+    await drive.getByRole('button', {name: 'Drive sheet.txt', exact: true}).click()
     await drive.waitFor({state: 'detached'})
     assert.equal(await sheetTitle.inputValue(), 'Drive sheet')
+    assert.equal(await sheetSource.inputValue(), writtenSheet)
+    await studioPage.getByRole('tab', {name: 'Practice', exact: true}).click()
+    assert.equal(await transpose.inputValue(), '0')
+    await studioPage.getByRole('tab', {name: 'Create', exact: true}).click()
     assert.equal(driveRefreshes, refreshBeforeOpen + 1)
+    driveFiles.push({...sheetFile, id: 'legacy-sheet', name: 'Legacy sheet.json', mimeType: 'application/json',
+      data: JSON.stringify({version: 1, sheets: [{id: 'drive', title: 'Legacy sheet', source: '[Dm] Legacy', shift: 1, flats: true}]})})
+    drive = await openDrive()
+    studioPage.once('dialog', dialog => dialog.accept())
+    await drive.getByRole('button', {name: 'Legacy sheet.json', exact: true}).click()
+    await drive.waitFor({state: 'detached'})
+    assert.equal(await sheetTitle.inputValue(), 'Legacy sheet')
+    assert.equal(await sheetSource.inputValue(), '[Dm] Legacy')
+
+    await studioPage.goto(base + '/guitar-tab')
+    const driveTabTitle = tabEditor.getByRole('textbox', {name: 'Tab title'})
+    await driveTabTitle.fill('Drive tab')
+    await highE.fill('12')
+    await tabEditor.getByRole('button', {name: 'Add measure', exact: true}).click()
+    await secondMeasure.fill('24')
+    for (let i = 0; i < 3; i++) await tabEditor.getByRole('button', {name: 'Add measure', exact: true}).click()
+    const fifthMeasure = tabEditor.getByRole('textbox', {name: 'Measure 5, B string, step 3', exact: true})
+    await fifthMeasure.fill('0')
+    await previewButton.click()
+    const expectedTabText = await formatted.textContent()
+    drive = await openDrive()
+    assert.equal(await drive.getByRole('button', {name: 'Drive sheet.txt', exact: true}).count(), 0)
+    await drive.getByRole('button', {name: 'Save a copy to Drive'}).click()
+    await drive.getByRole('button', {name: 'Drive tab.txt', exact: true}).waitFor()
+    const tabFolder = driveFiles.find(file => file.name === 'Guitar Tabs')
+    const tabFile = driveFiles.find(file => file.name === 'Drive tab.txt')
+    assert.deepEqual(tabFolder.parents, [rootFolder.id])
+    assert.deepEqual(tabFile.parents, [tabFolder.id])
+    assert.equal(tabFile.mimeType, 'text/plain')
+    assert.equal(tabFile.data, expectedTabText)
+    await studioPage.screenshot({path: path.join(out, 'google-drive-tab-mobile.png'), animations: 'disabled'})
+    await studioPage.setViewportSize({width: 1280, height: 850})
+    await studioPage.screenshot({path: path.join(out, 'google-drive-tab-desktop.png'), animations: 'disabled'})
+    await drive.getByRole('button', {name: 'Close', exact: true}).click()
+    await highE.fill('25')
+    drive = await openDrive()
+    assert.ok(await drive.getByRole('button', {name: 'Save a copy to Drive'}).isDisabled())
+    const savedTab = drive.getByRole('button', {name: 'Drive tab.txt', exact: true})
+    const tabData = tabFile.data
+    tabFile.data = tabData.replace('12-', '99-')
+    await savedTab.click()
+    await drive.getByRole('alert').filter({hasText: 'Choose a valid Drive guitar tab.'}).waitFor()
+    assert.equal(await highE.inputValue(), '25')
+    tabFile.data = tabData
+    const discardPrompt = studioPage.waitForEvent('dialog')
+    studioPage.once('dialog', dialog => dialog.dismiss())
+    await savedTab.click()
+    await discardPrompt
+    assert.equal(await highE.inputValue(), '25')
+    studioPage.once('dialog', dialog => dialog.accept())
+    await savedTab.click()
+    await drive.waitFor({state: 'detached'})
+    await studioPage.reload()
+    assert.equal(await driveTabTitle.inputValue(), 'Drive tab')
+    assert.equal(await highE.inputValue(), '12')
+    assert.equal(await secondMeasure.inputValue(), '24')
+    assert.equal(await fifthMeasure.inputValue(), '0')
+    const legacyMeasure = Array.from({length: 6}, () => Array(8).fill(''))
+    legacyMeasure[0][0] = '7'
+    driveFiles.push({...tabFile, id: 'legacy-tab', name: 'Renamed legacy tab', mimeType: 'application/json',
+      data: JSON.stringify({format: 'napland-guitar-tab', version: 1, title: 'Legacy tab', measures: [legacyMeasure]})})
+    drive = await openDrive()
+    studioPage.once('dialog', dialog => dialog.accept())
+    await drive.getByRole('button', {name: 'Renamed legacy tab', exact: true}).click()
+    await drive.waitFor({state: 'detached'})
+    assert.equal(await driveTabTitle.inputValue(), 'Legacy tab')
+    assert.equal(await highE.inputValue(), '7')
 
     await studioPage.goto(base + '/new-song')
     const songCode = studioPage.getByPlaceholder('Type some LML')
@@ -917,7 +1198,7 @@ async function main() {
     const songTitle = studioPage.locator('input[name="song[title]"]')
     await songTitle.fill('Drive song')
     drive = await openDrive()
-    assert.equal(await drive.getByRole('button', {name: 'Drive sheet.json', exact: true}).count(), 0)
+    assert.equal(await drive.getByRole('button', {name: 'Drive sheet.txt', exact: true}).count(), 0)
     await drive.getByRole('button', {name: 'Save a copy to Drive'}).click()
     await drive.getByRole('button', {name: 'Drive song.json', exact: true}).waitFor()
     await drive.getByRole('button', {name: 'Close', exact: true}).click()
@@ -966,6 +1247,96 @@ async function main() {
     await page.goto(base + '/stats')
     await page.waitForURL(/\/login\?return_to=%2Fstats$/)
     await context.close()
+    const training = await browser.newContext({viewport: {width: 1280, height: 850}, colorScheme: 'dark',
+      timezoneId: 'UTC', permissions: ['clipboard-read', 'clipboard-write']})
+    await training.addCookies([{name: 'signedIn', value: '1', url: base}])
+    const practice = {
+      staff: {hits: 8, misses: 2, activity: 0},
+      ear: {hits: 3, misses: 2, activity: 4},
+      'flash-cards': {hits: 0, misses: 0, activity: 0},
+      'play-along': {hits: 14, misses: 2, activity: 3},
+    }
+    await training.route('**/hits.json', async route => {
+      const request = route.request()
+      const data = await new Response(request.postDataBuffer(), {headers: request.headers()}).formData()
+      assert.equal(data.get('account_id'), '1')
+      assert.equal(data.get('csrf_token'), 'preview-csrf')
+      const entry = practice[data.get('tool')]
+      for (const key of ['hits', 'misses', 'activity']) entry[key] += Number(data.get(key))
+      await route.fulfill({json: {success: true}})
+    })
+    const statsDate = (daysAgo = 0) => {
+      const date = new Date()
+      date.setUTCDate(date.getUTCDate() - daysAgo)
+      return date.toISOString().slice(0, 10)
+    }
+    await training.route('**/stats.json?*', route => {
+      const tool = new URL(route.request().url()).searchParams.get('tool')
+      const recent = [{date: statsDate(), ...practice[tool]}]
+      if (tool === 'ear') recent.push(
+        {date: statsDate(10), hits: 5, misses: 0},
+        {date: statsDate(22), hits: 12, misses: 3})
+      return route.fulfill({json: {
+        success: true,
+        stats: recent,
+        overview: Object.entries(practice).map(([tool, counts]) => ({tool, ...counts})),
+        summary: {best_daily_hits: practice[tool].hits, average_daily_hits: practice[tool].hits},
+      }})
+    })
+    const trainingPage = await training.newPage()
+    trainingPage.on('pageerror', error => errors.push(error.message))
+    await trainingPage.goto(base + '/flash-cards/note-math')
+    await trainingPage.getByRole('region', {name: 'Training', exact: true}).getByRole('link', {name: 'Play Along'}).waitFor()
+    const trainingCard = trainingPage.locator('[class*="card_row"] > div').first()
+    const [, trainingInterval, trainingRoot] = (await trainingCard.innerText()).match(/^([2-7]) of ([A-G][#b]?)/)
+    const rootPitch = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}[trainingRoot[0]] +
+      (trainingRoot[1] === '#' ? 1 : trainingRoot[1] === 'b' ? -1 : 0)
+    const trainingAnswers = trainingPage.locator('[class*="card_options"] > button')
+    await trainingAnswers.nth((rootPitch + 12) % 12).click()
+    const savedStats = trainingPage.waitForResponse(response => response.url().endsWith('/hits.json'))
+    await trainingAnswers.nth((rootPitch + intervalSteps[trainingInterval] + 12) % 12).click()
+    await trainingPage.getByRole('link', {name: 'Stats', exact: true}).click()
+    await savedStats
+    await trainingPage.reload()
+    const trainingOverview = trainingPage.getByRole('region', {name: 'Training overview'})
+    await trainingOverview.getByRole('button', {name: /Flash Cards.*1 of 2/}).waitFor()
+    await trainingOverview.getByRole('button', {name: /Ear.*Interval playbacks: 4/}).click()
+    await trainingPage.getByRole('heading', {name: 'Ear daily stats'}).waitFor()
+    await trainingOverview.getByRole('button', {name: /Play Along.*Playback starts: 3/}).waitFor()
+    const dateRange = trainingPage.getByRole('combobox', {name: 'Date range'})
+    const copySummary = trainingPage.getByRole('button', {name: 'Copy summary'})
+    const copiedText = () => trainingPage.evaluate(() => navigator.clipboard.readText())
+    assert.equal(await dateRange.inputValue(), '15')
+    for (const [days, counts] of [
+      [15, '8 hits · 2 misses · 80% accuracy'],
+      [7, '3 hits · 2 misses · 60% accuracy'],
+      [30, '20 hits · 5 misses · 80% accuracy'],
+    ]) {
+      await dateRange.selectOption(String(days))
+      await copySummary.press('Enter')
+      await trainingPage.getByRole('status').getByText('Practice summary copied.').waitFor()
+      assert.equal(await copiedText(), `Ear\nMy Napland Music Tools practice summary\n${statsDate(days - 1)} to ${statsDate()}\n${counts}`)
+    }
+    await trainingPage.getByRole('button', {name: 'Dismiss notification'}).click()
+    await trainingPage.screenshot({path: path.join(out, 'training-stats-desktop.png')})
+    await trainingPage.setViewportSize({width: 390, height: 844})
+    await trainingPage.getByRole('button', {name: 'Close navigation', exact: true}).first().click()
+    await trainingPage.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth)
+    await trainingPage.screenshot({path: path.join(out, 'training-stats-mobile.png')})
+    await trainingOverview.getByRole('button', {name: /Play Along.*Playback starts/}).click()
+    await trainingPage.getByRole('heading', {name: 'Play Along daily stats'}).waitFor()
+    assert.equal(await dateRange.inputValue(), '30')
+    await trainingPage.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard blocked'))
+    })
+    await copySummary.click()
+    const manualSummary = trainingPage.getByRole('textbox', {name: 'Practice summary'})
+    await manualSummary.waitFor()
+    assert.match(await manualSummary.inputValue(), /^Play Along\n[\s\S]*14 hits · 2 misses · 88% accuracy$/)
+    await dateRange.selectOption('7')
+    assert.equal(await manualSummary.count(), 0)
+    await training.close()
+
     const googleLogin = await browser.newContext()
     const googlePage = await googleLogin.newPage()
     await googlePage.goto(base + '/login')

@@ -152,14 +152,16 @@ class extends lapis.Application
 
   "/stats.json": get =>
     assert_error @current_user, "must be logged in"
-    stats = @flow("hits")\get_stats {
-      offset: @params.offset
-    }
-
+    import HourlyHits from require "models"
+    tool = @params.tool or "staff"
+    assert_error HourlyHits.tools[tool], "Unknown training tool"
+    opts = { offset: @params.offset, :tool }
+    hits = @flow "hits"
+    stats = hits\get_stats opts
     stats = nil unless next stats
-
-    summary = @flow("hits")\get_summary { offset: @params.offset }
-    json: { success: true, :stats, :summary }
+    summary = hits\get_summary opts
+    overview = hits\get_overview @params.offset
+    json: { success: true, :stats, :summary, :overview }
 
   "/presets.json": get =>
     assert_error @current_user, "must be logged in"

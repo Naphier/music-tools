@@ -2,6 +2,8 @@ import {STAVES, GENERATORS} from "st/data"
 import {KeySignature, ChromaticKeySignature, parseNote} from "st/music"
 
 const STORAGE_KEY = "sightreading.trainer.v1"
+export const MIN_SCROLL_SPEED = 30
+export const MAX_SCROLL_SPEED = 300
 
 // Validate and serialize preferences independently of account transport.
 // Only preferences belong here, never live notes, timers or session scores.
@@ -52,7 +54,7 @@ export function loadTrainerPreferences(storage) {
   return {
     currentStaff, currentGenerator, currentGeneratorSettings, keySignature,
     mode: saved.mode === "scroll" ? "scroll" : "wait",
-    scrollSpeed: Number.isFinite(saved.speed) ? Math.max(50, Math.min(300, saved.speed)) : 100,
+    scrollSpeed: Number.isFinite(saved.speed) ? Math.max(MIN_SCROLL_SPEED, Math.min(MAX_SCROLL_SPEED, saved.speed)) : 100,
     keyboardOpen: typeof saved.keyboardOpen === "boolean" ? saved.keyboardOpen : true,
     settingsOpen: saved.settingsOpen === true,
   }

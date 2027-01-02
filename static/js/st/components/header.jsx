@@ -9,32 +9,13 @@ import {AuthLink} from "st/components/auth_navigation"
 import ThemePicker from "st/components/theme_picker"
 
 import {getSession} from "st/app"
+import {availableToolGroups} from "st/tool_navigation"
 
 import {toggleActive} from "st/components/util"
 
 import styles from "./header.module.css"
 
 const MENU_STORAGE_KEY = "napland:navigation"
-
-const navigationGroups = [
-  ["Training", [
-    ["/", "Staff", "keyboard"],
-    ["/ear-training", "Ear", "ear"],
-    ["/flash-cards", "Flash Cards", "cards"],
-  ]],
-  ["Practice", [
-    ["/play-along", "Play Along", "play"],
-    ["/drum-machine", "Drum Machine", "grid"],
-    ["/piano-synth", "Piano Synthesizer", "waveform"],
-    ["/chord-sheet", "Chord Sheet", "sheet"],
-    ["/guitar-tab", "Guitar Tab", "tab", "guitarTab"],
-  ]],
-  ["Reference", [
-    ["/scales", "Scales", "frets"],
-    ["/chord-lab", "Chord Lab", "lab"],
-    ["/chord-reference", "Chord Reference", "book"],
-  ]],
-]
 
 const secondaryLinks = [
   ["/stats", "Stats", "stats"],
@@ -68,7 +49,7 @@ export default class Header extends React.Component {
   renderNavigationMenu() {
     const {menuOpen} = this.state
     const navigationLink = ([path, label, icon]) => <li key={path}>
-      <NavLink to={path} end={path === "/"} className={state =>
+      <NavLink to={path} end={path === "/staff"} className={state =>
         classNames(styles.nav_item, {active: state.isActive})} aria-label={label} title={label}>
         {icon === "lab" ? <IconChordLab /> : <ActionIcon name={icon} size={18} />}
         {menuOpen && <span>{label}</span>}
@@ -92,9 +73,9 @@ export default class Header extends React.Component {
         }}>
         {menuOpen && this.renderAccountLinks(styles.mobile_account)}
         <nav aria-label="Music tools" className={styles.tool_groups}>
-          {navigationGroups.map(([title, links]) => <section key={title} aria-label={title}>
+          {availableToolGroups(this.props.features).map(([title, links]) => <section key={title} aria-label={title}>
             {menuOpen && <h3>{title}</h3>}
-            <ul>{links.filter(([, , , feature]) => !feature || this.props.features?.[feature] === true).map(navigationLink)}</ul>
+            <ul>{links.map(navigationLink)}</ul>
           </section>)}
           <section className={styles.secondary_section} aria-label="Site links and appearance">
             <ul>

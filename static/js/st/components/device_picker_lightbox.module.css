@@ -1,4 +1,16 @@
 .device_picker_lightbox {
+    .heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+
+        button {
+            display: grid;
+            place-items: center;
+        }
+    }
+
     .input_row {
         margin-top: 10px;
     }
@@ -12,6 +24,7 @@
     }
 
     .monitor_link {
+        margin-top: 16px;
         margin-bottom: 0;
         font-size: 14px;
         color: var(--text-muted);

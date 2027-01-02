@@ -16,6 +16,7 @@ import DriveLibrary from "st/components/drive_library"
 import Toast from "st/components/toast"
 import {
   exportChordSheet, importChordSheet, exportSongbook, importSongbook, SONGBOOK_BACKUP_SIZE_LIMIT,
+  exportDriveChordSheet, importDriveChordSheet,
   searchSongbook, readEditorDraft, writeEditorDraft, parseChordSheet, readSongbook, SONGBOOK_STORAGE_KEY, SHEET_TITLE_LIMIT, SHEET_SOURCE_LIMIT,
 } from "st/chord_sheet"
 import styles from "./chord_sheet_page.module.css"
@@ -389,9 +390,8 @@ export default class ChordSheetPage extends React.Component {
     }
   }
 
-  openDriveSheet(text) {
-    const [sheet, extra] = importSongbook(text, [], () => crypto.randomUUID())
-    if (!sheet || extra) throw new Error("Choose a valid Drive chord sheet.")
+  openDriveSheet(text, file) {
+    const sheet = importDriveChordSheet(text, file)
     if ((this.state.title || this.state.source) &&
       !window.confirm("Replace the current editor with this Drive sheet? Saved sheets will be kept.")) return false
     const {title, source, shift, flats} = sheet
@@ -512,8 +512,8 @@ export default class ChordSheetPage extends React.Component {
                 </div>
               </details>
               <DriveLibrary kind="chord-sheet" title={title} canSave={!!(title.trim() || source.trim())}
-                serialize={() => exportSongbook([{id: "drive", title, source, shift: this.state.shift, flats: this.state.flats}])}
-                onOpen={text => this.openDriveSheet(text)} />
+                serialize={() => exportDriveChordSheet(this.state)}
+                onOpen={(text, file) => this.openDriveSheet(text, file)} />
               <button className={styles.iconButton} type="button" title="Save sheet" aria-label="Save sheet" disabled={!title.trim() && !source.trim()} onClick={() => this.save()}><ActionIcon name="save" /></button>
               <button className={styles.iconButton} type="button" title="Delete saved sheet" aria-label="Delete saved sheet" disabled={!sheets.some(sheet => sheet.id === activeId)} onClick={() => this.remove()}><ActionIcon name="trash" /></button>
               <button type="button" className={styles.iconButton} aria-label="Choose voicings" title="Choose voicings" aria-controls="sheet-voicing-panel" aria-expanded={this.state.voicingsOpen} onClick={() => { this.pauseScroll(); this.setState({voicingsOpen: !this.state.voicingsOpen}) }}><IconVoicings /></button>

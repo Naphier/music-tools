@@ -52,6 +52,7 @@ export default class MelodyPlaybackExercise extends React.Component {
       successes: 0,
     }
 
+    this.attemptColumns = 0
     this.keyboardPressNote = this.keyboardPressNote.bind(this)
     this.keyboardReleaseNote = this.keyboardReleaseNote.bind(this)
   }
@@ -95,10 +96,11 @@ export default class MelodyPlaybackExercise extends React.Component {
 
   // see if the pressed notes buffer matches the melody
   checkForMatch() {
-    if (!this.state.currentNotes || !this.state.noteHistory) {
+    if (this.state.locked || !this.state.currentNotes || !this.state.noteHistory) {
       return
     }
 
+    this.attemptColumns += 1
     if (this.state.noteHistory.length < this.state.currentNotes.length) {
       return
     }
@@ -108,6 +110,8 @@ export default class MelodyPlaybackExercise extends React.Component {
     }
 
     if (this.state.noteHistory.toNoteString() == this.state.currentNotes.toNoteString()) {
+      this.attemptColumns = 0
+      this.props.recordAnswer(true)
       this.setState({
         noteHistory: new NoteList([]),
         locked: true,
@@ -122,6 +126,9 @@ export default class MelodyPlaybackExercise extends React.Component {
         })
         this.pushMelody()
       }, 1000)
+    } else if (this.attemptColumns >= this.state.currentNotes.length) {
+      this.attemptColumns = 0
+      this.props.recordAnswer(false)
     }
   }
 
@@ -139,6 +146,7 @@ export default class MelodyPlaybackExercise extends React.Component {
   }
 
   pushMelody() {
+    this.attemptColumns = 0
     let scaleRoot = null
 
     if (this.state.melodyScaleRoot == "random") {

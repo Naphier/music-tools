@@ -81,7 +81,7 @@ function DriveDialog({accountId, kind, title, canSave, serialize, onOpen, onClos
         {files.map(file => <li key={file.id}>
           <button type="button" disabled={busy} onClick={() => run(async signal => {
             const text = await library.open(file)
-            if (!signal.aborted && onOpen(text) !== false) onClose()
+            if (!signal.aborted && onOpen(text, file) !== false) onClose()
           })}>{file.name}</button>
         </li>)}
       </ul> : <p>No files saved from this editor yet.</p>}

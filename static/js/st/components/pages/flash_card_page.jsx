@@ -2,6 +2,8 @@ import * as React from "react"
 import {useNavigate, useSearchParams} from "react-router-dom"
 
 import PianoSynth from "st/piano_synth"
+import NoteStats from "st/note_stats"
+import {getSession} from "st/app"
 import {readConfig, writeConfig} from "st/config"
 import {setTitle} from "st/globals"
 import {ActionIcon} from "st/components/control_icons"
@@ -33,6 +35,13 @@ export default function FlashCardPage({mode = "note-math"}) {
   const answerInput = staffView && (requestedAnswer === "piano" || requestedAnswer === "guitar") ? requestedAnswer : ""
 
   const [audio] = React.useState(() => new PianoSynth())
+  const [stats] = React.useState(() => new NoteStats(getSession().currentUser, {tool: "flash-cards"}))
+  React.useEffect(() => () => stats.dispose(), [stats])
+
+  function recordAnswer(correct) {
+    if (correct) stats.hitNotes([])
+    else stats.missNotes([])
+  }
   const [muted, setMuted] = React.useState(() => readConfig(mutePreference) === true)
   React.useEffect(() => {
     setTitle("Flash Cards")
@@ -91,6 +100,6 @@ export default function FlashCardPage({mode = "note-math"}) {
         <option value="guitar">Guitar input</option>
       </select>}
     </div>
-    <Exercise settings={settings} guitar={guitar} piano={piano} answerInput={answerInput} playAnswer={playAnswer} />
+    <Exercise settings={settings} guitar={guitar} piano={piano} answerInput={answerInput} playAnswer={playAnswer} recordAnswer={recordAnswer} />
   </main>
 }

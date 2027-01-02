@@ -7,10 +7,10 @@ const ROOT_NAME = "Napland Music Tools Saves"
 const README = `These files were created by Napland Music Tools (https://music-tools.naplandgames.com/).
 
 Each subfolder holds saves from a different tool. To open a save, visit the tool
-that created it and choose Google Drive. The JSON files store your editable
-music data.
+that created it and choose Google Drive. Guitar tabs and chord sheets are
+readable text files. Play Along drafts are editable JSON files.
 `
-const collections = {"chord-sheet": "Chord Sheets", "song-draft": "Play Along"}
+const collections = {"chord-sheet": "Chord Sheets", "guitar-tab": "Guitar Tabs", "song-draft": "Play Along"}
 export const DRIVE_FILE_LIMIT = 1024 * 1024
 
 async function driveAuth(endpoint, accountId) {
@@ -74,6 +74,9 @@ const parent = id => `${quote(id)} in parents`
 export function createDriveLibrary(accessToken, kind, signal, refresh) {
   const collection = collections[kind]
   if (!Object.hasOwn(collections, kind)) throw new Error("Unsupported Drive file type")
+  const isText = kind !== "song-draft"
+  const mimeType = isText ? "text/plain" : "application/json"
+  const extension = isText ? "txt" : "json"
 
   async function request(url, options = {}, raw = false) {
     const send = () => fetch(url, {
@@ -139,7 +142,7 @@ export function createDriveLibrary(accessToken, kind, signal, refresh) {
   return {
     async list() {
       // Include saves made before folders were introduced.
-      const query = lookup(property("musicToolsKind", kind), "id,name,size,modifiedTime", "100", "modifiedTime desc")
+      const query = lookup(property("musicToolsKind", kind), "id,name,mimeType,size,modifiedTime", "100", "modifiedTime desc")
       const files = []
       do {
         const page = await request(`${DRIVE}?${query}`)
@@ -151,14 +154,14 @@ export function createDriveLibrary(accessToken, kind, signal, refresh) {
     },
 
     async save(title, data) {
-      const backup = new Blob([data], {type: "application/json"})
+      const backup = new Blob([data], {type: mimeType})
       if (backup.size > DRIVE_FILE_LIMIT) throw new Error("The draft exceeds the 1 MB Drive file limit.")
       const folder = navigator.locks
         ? await navigator.locks.request("napland-drive-folders", {signal}, prepareFolder)
         : await prepareFolder()
       await upload({
-        name: `${title.trim().slice(0, 120) || "Untitled"}.json`,
-        mimeType: "application/json",
+        name: `${title.trim().slice(0, 120) || "Untitled"}.${extension}`,
+        mimeType,
         parents: [folder],
         appProperties: {musicToolsKind: kind},
       }, backup)

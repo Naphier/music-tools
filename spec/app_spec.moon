@@ -171,6 +171,50 @@ describe "app", ->
       assert.same 0, tonumber res.summary.best_daily_hits
       assert.same 0, tonumber res.summary.average_daily_hits
 
+  describe "training statistics by tool", ->
+    it "keeps legacy Staff results and reads each tool separately across requests", ->
+      user = factory.Users!
+      other = factory.Users!
+      _, old = request_as user, "/hits.json", expect: "json", post: {hits: 7}
+      assert.true old.success
+      for entry in *{
+        { user, "ear", 2, 1, 3 }
+        { user, "ear", 1, 1, 1 }
+        { user, "flash-cards", 5, 1, 0 }
+        { user, "play-along", 12, 4, 2 }
+        { other, "ear", 990, 0, 0 }
+      }
+        person, tool, hits, misses, activity = unpack entry
+        _, response = request_as person, "/hits.json", expect: "json", post: {
+          account_id: tostring(person.id), :tool, :hits, :misses, :activity
+        }
+        assert.true response.success
+
+      _, res = request_as user, "/stats.json?tool=ear", expect: "json"
+      assert.true res.success
+      overview = {row.tool, row for row in *res.overview}
+      assert.same 7, tonumber overview.staff.hits
+      assert.same 3, tonumber overview.ear.hits
+      assert.same 2, tonumber overview.ear.misses
+      assert.same 4, tonumber overview.ear.activity
+      assert.same 5, tonumber overview["flash-cards"].hits
+      assert.same 12, tonumber overview["play-along"].hits
+      assert.same 2, tonumber overview["play-along"].activity
+      assert.same 3, tonumber res.stats[1].hits
+      assert.same 3, tonumber res.summary.best_daily_hits
+
+    it "rejects invalid tools and writes from stale account pages", ->
+      user = factory.Users!
+      for data in *{
+        { tool: "unknown", account_id: tostring(user.id), hits: 3 }
+        { tool: "ear", account_id: tostring(user.id + 1), hits: 3 }
+        { tool: "ear", account_id: tostring(user.id), hits: 3, misses: -1 }
+      }
+        _, res = request_as user, "/hits.json", expect: "json", post: data
+        assert.truthy res.errors
+      _, stats = request_as user, "/stats.json?tool=ear", expect: "json"
+      assert.same 0, tonumber stats.summary.best_daily_hits
+
   describe "trainer preferences", ->
     it "requires an account", ->
       status, res = request "/trainer-preferences.json", {
@@ -186,7 +230,7 @@ describe "app", ->
       preferences = {
         version: 1, staff: "bass", generator: "random", key: "Gb"
         generatorSettings: { hands: 1 }
-        mode: "scroll", speed: 175, keyboardOpen: false, settingsOpen: true
+        mode: "scroll", speed: 30, keyboardOpen: false, settingsOpen: true
       }
       status, res = request_as user, "/trainer-preferences.json", {
         expect: "json", post: { preferences: to_json preferences, user_id: other.id }
@@ -197,6 +241,13 @@ describe "app", ->
       other\refresh!
       assert.same preferences, user.trainer_preferences
       assert.same {}, other.trainer_preferences
+      preferences.speed = 29
+      _, invalid = request_as user, "/trainer-preferences.json", {
+        expect: "json", post: { preferences: to_json preferences }
+      }
+      assert.same {"invalid speed"}, invalid.errors
+      user\refresh!
+      assert.same 30, user.trainer_preferences.speed
 
     it "rejects invalid preference documents", ->
       user = factory.Users!
